@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>专栏设置</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.writer-box{display:none;margin-top:10px;padding:10px 12px;background:#f7f8fa;border-radius:8px;max-height:280px;overflow:auto}
+.writer-box.show{display:block}
+.writer-box label{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:14px;cursor:pointer}
+.mode-hint{font-size:12px;color:#888;margin-top:4px}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>⚙️ 专栏设置</h1>
+        <a href="/columns/{{ col.id }}" class="btn-small">← 返回专栏</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <form method="POST" class="card">
+        <label class="field">
+            <span>专栏大标题 <i>*</i></span>
+            <input name="title" value="{{ col.title }}" required maxlength="60">
+        </label>
+        <label class="field">
+            <span>简介</span>
+            <textarea name="intro" rows="3" maxlength="300">{{ col.intro or '' }}</textarea>
+        </label>
+        <label class="field" id="modeField" {% if is_public %}style="display:none"{% endif %}>
+            <span>谁可以在里面写文章</span>
+            <select name="write_mode" id="modeSel" onchange="toggleWriters()">
+                {% for k,n in write_modes %}
+                <option value="{{ k }}" {% if k==col.write_mode %}selected{% endif %}>{{ n }}</option>
+                {% endfor %}
+            </select>
+            <div class="mode-hint" id="modeHint"></div>
+        </label>
+        <div class="writer-box" id="writerBox">
+            <div style="font-size:13px;color:#666;margin-bottom:6px">勾选允许写作的成员（创建者与团队管理员始终可写）：</div>
+            {% for m in members %}
+            <label><input type="checkbox" name="writers" value="{{ m.id }}"
+                {% if m.id in picked %}checked{% endif %}> {{ m.uname }}
+                {% if m.role=='owner' %}<span class="tag">创建者</span>{% elif m.role=='admin' %}<span class="tag">管理员</span>{% endif %}</label>
+            {% else %}
+            <p class="empty" style="font-size:13px">该团队还没有其他成员。</p>
+            {% endfor %}
+        </div>
+        <button type="submit" class="btn primary big">保存设置</button>
+    </form>
+</div>
+<script>
+function toggleWriters(){
+    var m=document.getElementById('modeSel').value;
+    document.getElementById('writerBox').className=(m==='specific')?'writer-box show':'writer-box';
+    var h=document.getElementById('modeHint');
+    h.textContent=(m==='admin')?'只有团队创建者、团队管理员和主管理员能发文。'
+        :(m==='member')?'团队所有成员都能发文。':'只有被勾选的成员（加上创建者与团队管理员）能发文。';
+}
+toggleWriters();
+</script>
+<script src="/static/theme.js"></script></body>
+</html>

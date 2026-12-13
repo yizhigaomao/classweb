@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ '编辑题目' if edit_q else '出题' }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>{{ '✏️ 编辑题目' if edit_q else '✏️ 我要出题' }}</h1>
+        <a href="/questions" class="btn-small">题库</a>
+    </div>
+    {% if edit_q %}
+    <p class="hint">
+        ✏️ 正在编辑题目 #{{ edit_q.id }}。归属与发布者保持不变。
+        {% if not edit_q.team_id and not current_user.is_admin %}
+        ⚠️ 公共区题目修改后需管理员重新审核，审核通过前将暂时从题库下线。
+        {% endif %}
+    </p>
+    {% endif %}
+
+    
+    {% include '_ai_prompt.html' %}
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <form method="POST" class="card" enctype="multipart/form-data">
+        {% if edit_q %}
+        <p class="hint">当前归属：{% if edit_q.team_id %}👥 团队内部（仅成员可见）{% else %}🌐 公共区{% endif %} ｜ 修改归属请用题目详情页的「改归属」按钮。</p>
+        {% endif %}
+        <label class="field">
+            <span>科目 <i>*</i></span>
+            <input name="subject" placeholder="如：Python / 数学 / 数据结构" value="{{ edit_q.subject if edit_q else '' }}" required>
+        </label>
+        {% if edit_q %}
+        {% elif current_user.is_guest %}
+        <p class="hint">🔒 你的题目将自动归属到所属团队（仅成员可见）</p>
+        {% elif my_teams %}
+        <label class="field">
+            <span>归属团队</span>
+            <select name="team_id">
+                <option value="">公开（进主题库，需审核）</option>
+                {% for t in my_teams %}<option value="{{ t.id }}"{% if pre_team == t.id %} selected{% endif %}>👥 {{ t.name }}（仅成员可见）</option>{% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <label class="field">
+            <span>题目名称 <i>*</i></span>
+            <input name="title" placeholder="简短概括，如：函数定义关键字" value="{{ edit_q.title if edit_q else '' }}" required>
+        </label>
+        <label class="field">
+            <span>题型 <i>*</i></span>
+            <select name="qtype" id="qtypeSel" onchange="toggleQType()">
+                <option value="choice"{% if edit_q and edit_q.qtype=='choice' %} selected{% endif %}>选择题</option>
+                <option value="fill"{% if edit_q and edit_q.qtype=='fill' %} selected{% endif %}>填空题</option>
+                <option value="special"{% if edit_q and edit_q.qtype=='special' %} selected{% endif %}>解答题（special judge）</option>
+                <option value="code"{% if edit_q and edit_q.qtype=='code' %} selected{% endif %}>编程题（C++11）</option>
+            </select>
+        </label>
+        <p class="hint" id="qtypeHint">选择题：自动判分。填空题：可给多个可接受答案。解答题：special judge，学生作答中包含关键串即自动判对。编程题：学生提交 C++11 代码，后台 wandbox 逐测试点判题。</p>
+        <p class="hint">💡 数学公式用 LaTeX 写在 <code>$...$</code> 中会自动渲染，如 <code>$x^{2}$</code>、<code>$\frac{1}{2}$</code>、<code>$|x-2|$</code>；题干图片可在下方上传。</p>
+        <label class="field">
+            <span>难度 <i>*</i>（洛谷体系）</span>
+            <select name="difficulty" required>
+                {% for d in difficulties %}
+                <option {% if (edit_q and edit_q.difficulty==d) or (not edit_q and d=='入门') %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <div class="diff-preview">
+            {% for d in difficulties %}<span class="tag diff" style="background:{{ diff_color(d) }}">{{ d }}</span>{% endfor %}
+        </div>
+        <label class="field">
+            <span>题干 <i>*</i></span>
+            <div style="display:flex;gap:6px;align-items:flex-start">
+                <textarea name="question" id="qText" placeholder="完整题目描述" rows="3" required
+                    style="flex:1" oninput="renderPreview()">{{ edit_q.question if edit_q else '' }}</textarea>
+                <button type="button" class="fx-btn" onclick="openFormulaEditor('qText')">∑ 公式</button>
+            </div>
+            <small class="hint">
+                数学公式请用 LaTeX 写在 <code>$...$</code> 中，页面会自动渲染。
+                常用：<code>$x^{2}$</code> 上标、<code>$\frac{a}{b}$</code> 分数、
+                <code>$\sqrt{3}$</code> 根号、<code>$|a-1|$</code> 绝对值、
+                <code>$38^\circ25^\prime$</code> 度分秒。
+            </small>
+        </label>
+        <div class="field" id="prevBox" style="display:none">
+            <span>公式预览</span>
+            <div class="q-preview" id="qPreview"></div>
+        </div>
+        <div class="opt-grid" id="optBox">
+            <label class="field"><span>A <i>*</i></span><input name="option_a" id="opt_a" class="optin" value="{{ edit_q.option_a if edit_q else '' }}" required></label>
+            <label class="field"><span>B <i>*</i></span><input name="option_b" id="opt_b" class="optin" value="{{ edit_q.option_b if edit_q else '' }}" required></label>
+            <label class="field"><span>C <i>*</i></span><input name="option_c" id="opt_c" class="optin" value="{{ edit_q.option_c if edit_q else '' }}" required></label>
+            <label class="field"><span>D <i>*</i></span><input name="option_d" id="opt_d" class="optin" value="{{ edit_q.option_d if edit_q else '' }}" required></label>
+        </div>
+        
+        <div class="fx-row" id="optFxRow">选项公式：<button type="button" class="fx-btn" onclick="openFormulaEditor('opt_a')">A</button> <button type="button" class="fx-btn" onclick="openFormulaEditor('opt_b')">B</button> <button type="button" class="fx-btn" onclick="openFormulaEditor('opt_c')">C</button> <button type="button" class="fx-btn" onclick="openFormulaEditor('opt_d')">D</button></div>
+        <small class="hint fx-tip">选项里的公式同样要用 <code>$...$</code> 包裹（如 <code>$x^{2}$</code>），或点上面的 A/B/C/D 按钮插入。</small>
+        <label class="field" id="choiceAns">
+            <span>正确答案 <i>*</i></span>
+            <select name="answer" id="choiceSel" required>
+                <option value="">请选择</option>
+                {% for c in 'ABCD' %}<option{% if edit_q and edit_q.answer==c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="field" id="fillAns" style="display:none">
+            <span id="fillAnsLabel">标准答案 <i>*</i>（忽略大小写与空格）</span>
+            <input name="answer_text" id="fillInput" placeholder="如：def" value="{{ edit_q.answer_text if edit_q else '' }}">
+        </label>
+        <label class="field" id="altAns" style="display:none">
+            <span id="altAnsLabel">其他可接受答案</span>
+            <textarea name="alt_answers" id="altInput" rows="2"
+                placeholder="每行一个，或用分号 / 逗号分隔&#10;如：&#10;π&#10;3.14&#10;3.14159">{{ edit_q.alt_answers if edit_q else '' }}</textarea>
+            <small class="hint" id="altHint"></small>
+        </label>
+        <div class="field" id="fillModeBox" style="display:none">
+            <span>填空题判定方式 <i>*</i></span>
+            <label class="chk"><input type="radio" name="fill_mode" value="1"{% if not (edit_q and edit_q.judge_mode in (2,3)) %} checked{% endif %}
+                onchange="toggleFillMode()"> <b>精确匹配</b>：与标准答案一致即算对（可填多个等价写法）</label>
+            <label class="chk"><input type="radio" name="fill_mode" value="2"{% if edit_q and edit_q.qtype=='fill' and edit_q.judge_mode==2 %} checked{% endif %}
+                onchange="toggleFillMode()"> <b>数值区间</b>：学生填的数值落在区间内即算对</label>
+            <label class="chk"><input type="radio" name="fill_mode" value="3"{% if edit_q and edit_q.qtype=='fill' and edit_q.judge_mode==3 %} checked{% endif %}
+                onchange="toggleFillMode()"> <b>关键词组</b>：作答须包含指定的关键词才算对</label>
+            <small class="hint" id="fillModeHint"></small>
+        </div>
+        <div class="field" id="modeBox" style="display:none">
+            <span>判分模式 <i>*</i></span>
+            <label class="chk"><input type="radio" name="judge_mode" value="1"{% if not (edit_q and edit_q.qtype=='special' and edit_q.judge_mode==2) %} checked{% endif %}
+                onchange="toggleMode()"> 关键串模式：命中任一关键串得满分</label>
+            <label class="chk"><input type="radio" name="judge_mode" value="2"{% if edit_q and edit_q.qtype=='special' and edit_q.judge_mode==2 %} checked{% endif %}
+                onchange="toggleMode()"> 给分点模式：逐点给分，<b>满分才算 AC、才加估值</b></label>
+        </div>
+        <label class="field" id="rubricBox" style="display:none">
+            <span>给分点 <i>*</i>（每行一个）</span>
+            <textarea name="rubric" id="rubricInput" rows="5"
+                placeholder="格式：关键串1;关键串2@分值&#10;例：&#10;床前明月光;疑是地上霜@6&#10;举头望明月;低头思故乡@4">{{ edit_q.rubric if edit_q else '' }}</textarea>
+            <small class="hint">
+                <code>@</code> 前是该给分点的若干等价写法（分号分隔），后面是分值。
+                命中即给该点分数，最终得分为各命中点之和（不超过满分）。
+                <b>只有全部给分点都命中（拿满分）才算 AC，才计入估值。</b>
+            </small>
+        </label>
+        <!-- CODE_V1：编程题配置 -->
+        <div class="card" id="codeBox" style="display:none;border:1px solid #7c5cff;padding:12px;margin:12px 0;background:#f6f4ff">
+            <p class="hint" style="font-weight:600;color:#5a3ec8;margin:0 0 8px">
+                💻 编程题（C++11）：学生提交代码后自动发往 wandbox 后台判题，逐测试点给分，全部通过才算 AC。
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+                <label style="flex:1;min-width:120px">满分
+                    <input name="code_fullscore" type="number" min="1" max="1000" step="1" value="{{ edit_q.code_fullscore if edit_q and edit_q.code_fullscore else 100 }}" style="width:100%">
+                </label>
+                <label style="flex:1;min-width:120px">默认超时（秒）
+                    <input name="code_timelimit" id="codeTL" type="number" min="1" max="30" step="1" value="{{ edit_q.code_timelimit if edit_q and edit_q.code_timelimit else 3 }}" style="width:100%" onchange="codeSyncDefaults()">
+                </label>
+                <label style="flex:1;min-width:120px">默认内存（MB）
+                    <input name="code_memlimit" id="codeML" type="number" min="16" max="1024" step="16" value="{{ edit_q.code_memlimit if edit_q and edit_q.code_memlimit else 128 }}" style="width:100%" onchange="codeSyncDefaults()">
+                </label>
+            </div>
+            <div style="font-size:13px;font-weight:600;margin:6px 0">测试点（每组输入对应一组标准输出）</div>
+            <div id="codeTests"></div>
+            <button type="button" id="codeTestAdd" class="btn-small">＋ 添加测试点</button>
+            <input type="hidden" name="code_tests_json" id="codeTestsJson" value="">
+            <small class="hint" style="display:block;margin-top:6px">
+                输入/输出按程序标准输入输出比对（忽略行尾空格）。每个测试点可单独覆盖超时与内存，留空则用上面的默认值。
+                提交记录保留 7 天。
+            </small>
+        </div>
+        <label class="field">
+            <span>题干图片（可选）</span>
+            <input type="file" name="question_image" accept="image/*">
+            <small class="hint">支持截图、公式图片等，会显示在题目下方</small>
+        </label>
+        <label class="field">
+            <span>解析</span>
+            <textarea name="explanation" placeholder="讲解一下（可选）" rows="2">{{ edit_q.explanation if edit_q else '' }}</textarea>
+        </label>
+        <div class="field" id="expImgBox">
+            <span>解析配图（可选，最多 3 张，每张 ≤ 5MB）</span>
+            <input type="hidden" name="explanation_images_json" id="expImgsJson" value="{{ (edit_q.explanation_images_json if edit_q is defined and edit_q.explanation_images_json is defined else '[]') }}">
+            <div id="expImgList" class="exp-img-list" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div>
+            <label class="btn-small" style="display:inline-block;cursor:pointer">＋ 添加解析图<input type="file" id="expImgFile" accept="image/*" style="display:none"></label>
+            <small class="hint" style="display:block">解析图会显示在「解析」文字下方，随解析一起给学生查看。</small>
+        </div>
+                <div class="field">
+            <span>加入题单（可多选）</span>
+            <div class="set-checks">
+                {% for st in sets %}
+                <label class="chk">
+                    <input type="checkbox" name="sets" value="{{ st.id }}">
+                    {% if st.is_official %}<span class="tag official-tag">官方</span>{% endif %}
+                    {{ st.name }}
+                    {% if not st.is_official and st.owner_id != current_user.id %}<i>（他人题单，无权限）</i>{% endif %}
+                </label>
+                {% else %}
+                <p class="hint">还没有题单，可先到「题单」页创建</p>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="card" style="border:1px dashed #ccd6e5;padding:12px;margin:12px 0;background:#f7f9fd">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600">
+            <input type="checkbox" id="subqEnable"> 这是一道「多小问」大题（(1)(2)(3)… 逐问判分）
+          </label>
+          <p class="hint" style="font-size:12px;margin:6px 0">每个小问单独写题干、标准答案与分值；上面的「题干」会作为各小问共享的材料。答题页会为每问生成独立输入框，按分值分别给分。</p>
+          <div id="subqList"></div>
+          <button type="button" id="subqAdd" style="display:none">＋ 添加小问</button>
+          <input type="hidden" name="parts_json" id="partsJson" value="">
+        </div>
+        <script>
+        (function(){
+          var en=document.getElementById('subqEnable'), list=document.getElementById('subqList'),
+              add=document.getElementById('subqAdd'), hid=document.getElementById('partsJson');
+          if(!en||!list||!add||!hid) return;
+          function renum(){
+            list.querySelectorAll('.subq-row').forEach(function(r,i){ r.querySelector('.sq-no').textContent='('+(i+1)+')'; });
+          }
+          function row(d){
+            d=d||{};
+            var div=document.createElement('div');
+            div.className='subq-row';
+            div.style.cssText='border:1px solid #e2e8f2;border-radius:8px;padding:8px;margin:8px 0;background:#fff';
+            div.innerHTML='<div style="font-size:12px;color:#1a4fa0;font-weight:600;margin-bottom:4px">小问 <span class="sq-no"></span>'+
+              '<button type="button" class="sq-del" style="float:right">删除</button></div>'+
+              '<label>题干 <textarea class="s-stem" rows="2" style="width:100%;box-sizing:border-box"></textarea></label>'+
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">'+
+              '<label>标准答案 <input class="s-ans" style="flex:1;min-width:140px"></label>'+
+              '<label>分值 <input class="s-score" type="number" min="0.5" step="0.5" value="1" style="width:70px"></label>'+
+              '<label>类型 <select class="s-type"><option value="fill">填空/解答</option><option value="choice">选择题(A-D)</option></select></label>'+
+              '</div>';
+            div.querySelector('.s-stem').value=d.stem||'';
+            div.querySelector('.s-ans').value=d.ans||'';
+            div.querySelector('.s-score').value=d.score||1;
+            div.querySelector('.s-type').value=d.type||'fill';
+            div.querySelector('.sq-del').onclick=function(){ div.remove(); renum(); };
+            list.appendChild(div); renum();
+          }
+          function sync(){ add.style.display=en.checked?'inline-block':'none'; list.style.display=en.checked?'block':'none'; }
+          en.addEventListener('change',function(){ sync(); if(en.checked && !list.children.length){ row(); row(); } });
+          add.onclick=function(){ row(); };
+          function collect(){
+            if(!en.checked){ hid.value=''; return; }
+            var out=[];
+            list.querySelectorAll('.subq-row').forEach(function(r){
+              var stem=r.querySelector('.s-stem').value.trim(), ans=r.querySelector('.s-ans').value.trim();
+              if(!stem && !ans) return;
+              out.push({stem:stem,ans:ans,score:parseFloat(r.querySelector('.s-score').value)||1,
+                        type:r.querySelector('.s-type').value});
+            });
+            hid.value=JSON.stringify(out);
+          }
+          var form=document.querySelector('form.card');
+          if(form) form.addEventListener('submit',collect);
+          // QEDIT_V1：编辑模式预填多小问
+          var _pre = {{ (edit_q.parts_parsed|tojson) if edit_q else '[]' }};
+          if(!Array.isArray(_pre)) _pre=[];
+          if(_pre.length){ _pre.forEach(function(d){ row(d); }); en.checked=true; }
+          sync();
+        })();
+        </script>
+<button type="submit">{{ '保存修改' if edit_q else '提交题目' }}</button>
+    </form>
+
+    {% if not edit_q %}<p class="hint">{% if current_user.is_admin %}管理员出题将直接发布。{% else %}同学出题需管理员审核后才会进入题库。{% endif %}</p>{% endif %}
+</div>
+<script>
+function toggleQType(){
+  var t=document.getElementById('qtypeSel').value;
+  var isChoice = (t==='choice');
+  var isCode = (t==='code');
+  document.getElementById('optBox').style.display = isChoice?'grid':'none';
+  document.getElementById('optFxRow').style.display = isChoice?'block':'none';
+  document.getElementById('choiceAns').style.display = isChoice?'flex':'none';
+  document.getElementById('fillAns').style.display = isChoice?'none':'flex';
+  document.querySelectorAll('.optin').forEach(function(e){ e.required = isChoice; e.disabled = !isChoice; });
+  document.getElementById('choiceSel').required = isChoice;
+  document.getElementById('choiceSel').disabled = !isChoice;
+  document.getElementById('fillInput').required = !isChoice;
+  document.getElementById('fillInput').disabled = isChoice;
+
+  var isSpecial = (t==='special');
+  var isFill = (t==='fill');
+  document.getElementById('modeBox').style.display = isSpecial?'flex':'none';
+  document.getElementById('fillModeBox').style.display = isFill?'flex':'none';
+  // CODE_V1：编程题独占配置区，隐藏其他题型的答案/判分/多小问
+  document.getElementById('codeBox').style.display = isCode?'block':'none';
+  var subqBox = document.getElementById('subqEnable');
+  if(subqBox){ subqBox.closest('.card').style.display = isCode?'none':'block'; }
+  toggleFillMode();
+  toggleMode();
+  if(isCode){
+    document.getElementById('fillAns').style.display = 'none';
+    document.getElementById('fillInput').required = false;
+    document.getElementById('fillInput').disabled = true;
+    document.getElementById('altAns').style.display = 'none';
+    document.getElementById('qtypeHint').textContent = '编程题：学生提交 C++11 代码，后台逐测试点判题（AC/WA/TLE/MLE/CE/RE），按测试点等分计分。';
+    return;
+  }
+  if(isSpecial){
+    document.getElementById('fillAnsLabel').innerHTML = '关键字符串 <i>*</i>（作答中包含即算对）';
+    document.getElementById('altAnsLabel').innerHTML = '其他关键串';
+    document.getElementById('altHint').textContent = '作答里"搜到"任一关键串即判对，适合默写、简答、计算结果等。';
+    document.getElementById('fillInput').placeholder = '如：床前明月光';
+  }else{
+    document.getElementById('fillAnsLabel').innerHTML = '标准答案 <i>*</i>（忽略大小写与空格）';
+    document.getElementById('altAnsLabel').innerHTML = '其他可接受答案';
+    document.getElementById('altHint').textContent = '等价写法都填上，任一命中即判对（如 π / 3.14 / 3.14159）。';
+    document.getElementById('fillInput').placeholder = '如：def';
+  }
+}
+// CODE_V1：测试点管理
+function codeSyncDefaults(){
+  document.querySelectorAll('#codeTests .c-tl').forEach(function(e){ if(!e.value) e.placeholder=document.getElementById('codeTL').value; });
+  document.querySelectorAll('#codeTests .c-ml').forEach(function(e){ if(!e.value) e.placeholder=document.getElementById('codeML').value; });
+}
+(function(){
+  var box=document.getElementById('codeTests'), add=document.getElementById('codeTestAdd'),
+      hid=document.getElementById('codeTestsJson');
+  if(!box||!add||!hid) return;
+  function row(d){
+    d=d||{};
+    var div=document.createElement('div');
+    div.className='c-row';
+    div.style.cssText='border:1px solid #ddd8f5;border-radius:8px;padding:8px;margin:8px 0;background:#fff';
+    div.innerHTML='<div style="font-size:12px;color:#5a3ec8;font-weight:600;margin-bottom:4px">测试点 '+
+      '<button type="button" class="c-del" style="float:right;color:#c00">删除</button></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      '<label style="flex:1;min-width:140px">输入<textarea class="c-in" rows="3" style="width:100%;box-sizing:border-box;font-family:monospace" placeholder="stdin"></textarea></label>'+
+      '<label style="flex:1;min-width:140px">标准输出<textarea class="c-out" rows="3" style="width:100%;box-sizing:border-box;font-family:monospace" placeholder="期望 stdout"></textarea></label>'+
+      '</div>'+
+      '<div style="display:flex;gap:8px;margin-top:4px">'+
+      '<label style="flex:1">超时(秒)<input class="c-tl" type="number" min="1" max="30" placeholder="'+document.getElementById('codeTL').value+'" style="width:100%"></label>'+
+      '<label style="flex:1">内存(MB)<input class="c-ml" type="number" min="16" max="1024" placeholder="'+document.getElementById('codeML').value+'" style="width:100%"></label>'+
+      '</div>';
+    div.querySelector('.c-in').value=d.input||'';
+    div.querySelector('.c-out').value=d.output||'';
+    if(d.timeout) div.querySelector('.c-tl').value=d.timeout;
+    if(d.mem) div.querySelector('.c-ml').value=d.mem;
+    div.querySelector('.c-del').onclick=function(){ div.remove(); };
+    box.appendChild(div);
+  }
+  add.onclick=function(){ row(); };
+  function collect(){
+    var out=[];
+    box.querySelectorAll('.c-row').forEach(function(r){
+      var i=r.querySelector('.c-in').value, o=r.querySelector('.c-out').value;
+      if(!i && !o) return;
+      out.push({input:i, output:o, timeout:r.querySelector('.c-tl').value, mem:r.querySelector('.c-ml').value});
+    });
+    hid.value=JSON.stringify(out);
+  }
+  var form=document.querySelector('form.card');
+  if(form) form.addEventListener('submit',collect);
+  // QEDIT_V1：编辑模式预填测试点，否则默认一个
+  var _preTests = {{ (edit_q.code_tests_parsed|tojson) if edit_q else '[]' }};
+  if(!Array.isArray(_preTests)) _preTests=[];
+  if(_preTests.length){ _preTests.forEach(function(d){ row(d); }); }
+  else { row(); }
+})();
+toggleQType();
+
+function toggleFillMode(){
+  var t=document.getElementById('qtypeSel').value;
+  if(t!=='fill') return;
+  var m=document.querySelector('input[name=fill_mode]:checked');
+  var v=m?m.value:'1';
+  var lbl=document.getElementById('fillAnsLabel');
+  var inp=document.getElementById('fillInput');
+  var alt=document.getElementById('altAns');
+  var hint=document.getElementById('fillModeHint');
+  if(v==='1'){
+    lbl.innerHTML='标准答案 <i>*</i>（忽略大小写与空格）';
+    inp.placeholder='如：-1/4';
+    alt.style.display='flex';
+    hint.textContent='等价写法都填进下方「其他可接受答案」，任一命中即判对。';
+  }else if(v==='2'){
+    lbl.innerHTML='数值区间 <i>*</i>';
+    inp.placeholder='如：-1<x<0';
+    alt.style.display='none';
+    hint.textContent='写法：-1<x<0、0<=x<=100、>=60、x<=-3、-1~0。'
+      + '学生填区间内任意数值（含分数如 -1/2）都算对。适合「写出一个满足…的数」这类答案不唯一的题。';
+  }else{
+    lbl.innerHTML='关键词组 <i>*</i>';
+    inp.placeholder='如：少|不足|低于|轻&&30';
+    alt.style.display='none';
+    hint.textContent='&& 分隔"组"，组内 | 分隔同义词；必须每组都命中一个。'
+      + '例：少|不足|低于|轻&&30 表示「含 少/不足/低于/轻 之一」且「含 30」。适合表述自由的题。';
+  }
+}
+function toggleMode(){
+  var _t = document.getElementById('qtypeSel').value;
+  var isSp = (_t==='special');
+  var isChoice = (_t==='choice');
+  var m = document.querySelector('input[name=judge_mode]:checked');
+  var m2 = isSp && m && m.value==='2';
+  document.getElementById('rubricBox').style.display = m2?'flex':'none';
+  var _t = document.getElementById('qtypeSel').value;
+  var showAns = (_t !== 'choice') && (!isSp || !m2);   // 选择题不显示；给分点模式下隐藏
+  document.getElementById('fillAns').style.display = showAns?'flex':'none';
+  var showAlt = isSp ? (!m2) : (!isChoice);
+  document.getElementById('altAns').style.display = showAlt?'flex':'none';
+  // 关键：显示的才必填，隐藏时必须去掉 required
+  // 否则浏览器校验一个看不见的字段，点提交毫无反应（且不提示）
+  var fi = document.getElementById('fillInput');
+  fi.required = !!showAns;
+  fi.disabled = !showAns;
+  // 给分点模式：给分点必填
+  var ri = document.getElementById('rubricInput');
+  ri.required = !!m2;
+}
+function renderPreview(){
+  var v=document.getElementById('qText').value;
+  var box=document.getElementById('prevBox'), out=document.getElementById('qPreview');
+  if(v.indexOf('$')<0){ box.style.display='none'; return; }
+  box.style.display='block';
+  out.innerHTML=v.replace(/\n/g,'<br>');
+  if(window.MathJax && MathJax.typesetPromise){ MathJax.typesetPromise([out]); }
+}
+renderPreview();
+/* EXP_IMG_V1：解析配图（最多3张，每张≤5MB） */
+(function(){
+  var box=document.getElementById('expImgBox');
+  if(!box) return;
+  var hid=document.getElementById('expImgsJson'),
+      list=document.getElementById('expImgList'),
+      file=document.getElementById('expImgFile');
+  if(!hid||!list||!file) return;
+  var max=3, maxBytes=5*1024*1024, imgs=[];
+  try{ imgs=JSON.parse(hid.value||'[]'); if(!Array.isArray(imgs)) imgs=[]; }catch(e){ imgs=[]; }
+  imgs=imgs.slice(0,max);
+  function flush(){ hid.value=JSON.stringify(imgs); }
+  function imgUrl(n){ return String(n).indexOf('res')===0 && /^res\d+_/.test(n) ? '/uploads/'+n : '/qimg/'+n; }
+  function render(){
+    list.innerHTML='';
+    imgs.forEach(function(n,i){
+      var d=document.createElement('div');
+      d.style.cssText='position:relative;width:84px;height:84px;border:1px solid #d6d9e0;border-radius:8px;overflow:hidden;background:#fafbfc';
+      d.innerHTML='<img src="'+imgUrl(n)+'" style="width:100%;height:100%;object-fit:cover" alt="解析图'+(i+1)+'">'+
+        '<button type="button" title="删除" data-i="'+i+'" style="position:absolute;right:1px;top:1px;background:#e53935;color:#fff;border:none;border-radius:50%;width:20px;height:20px;line-height:18px;cursor:pointer;font-size:13px">×</button>';
+      d.querySelector('button').onclick=function(){ imgs.splice(i,1); flush(); render(); };
+      list.appendChild(d);
+    });
+  }
+  file.onchange=function(){
+    var f=file.files&&file.files[0]; if(!f) return;
+    if(imgs.length>=max){ alert('解析配图最多 '+max+' 张'); file.value=''; return; }
+    if(f.size>maxBytes){ alert('单张图片不能超过 5MB'); file.value=''; return; }
+    var fd=new FormData(); fd.append('image',f);
+    var btn=file.parentNode; var old=btn.textContent; btn.textContent='上传中…';
+    fetch('/upload_qimg',{method:'POST',body:fd})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        btn.textContent=old; file.value='';
+        if(j&&j.ok&&j.name){ imgs.push(j.name); if(imgs.length>max) imgs=imgs.slice(0,max); flush(); render(); }
+        else { alert('上传失败：'+((j&&j.msg)||'未知错误')); }
+      })
+      .catch(function(){ btn.textContent=old; file.value=''; alert('上传失败，请重试'); });
+  };
+  render();
+})();
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/formula_editor.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

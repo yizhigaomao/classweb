@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ h.title }}</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.plat-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.plat-head h1{font-size:18px;margin:0;flex:1 1 auto}
+.plat-badge{font-size:12px;padding:3px 9px;border-radius:20px;background:#eef4ff;color:#2b5cc4}
+.plat-badge.full{background:#fff1e2;color:#a05a12}
+.plat-stage{position:relative}
+.plat-frame{width:100%;height:78vh;border:1px solid #dfe5ee;border-radius:10px;background:#fff}
+.plat-login{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;font-size:13px;
+  border:1px solid #2b5cc4;background:#2b5cc4;color:#fff;border-radius:8px;cursor:pointer;text-decoration:none}
+.plat-login:hover{background:#1e4ba8}
+.plat-who{font-size:12.5px;color:#4a556b}
+#platFull{position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:9999;
+  display:none;align-items:center;justify-content:center;padding:20px}
+#platFull .box{max-width:420px;text-align:center;background:#fff;border:1px solid #f0d9a8;
+  border-radius:14px;padding:30px 26px;box-shadow:0 12px 40px rgba(0,0,0,.12)}
+#platFull h2{margin:0 0 10px;color:#8a4b16;font-size:20px}
+#platFull p{color:#7a6a52;font-size:14px;line-height:1.7;margin:0 0 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="plat-head">
+    <h1>{{ h.title }}</h1>
+    <span class="plat-badge">🌐 公开平台</span>
+    <span class="plat-badge" id="platOnline">在线 {{ online }}{% if maxc %} / {{ maxc }}{% endif %}</span>
+    {% if authed %}
+      <span class="plat-who">👤 {{ current_user.name or current_user.student_id }}</span>
+    {% else %}
+      <a class="plat-login" id="platLoginBtn" href="/login?next={{ request.full_path|urlencode }}">🔑 用网站账号登录</a>
+    {% endif %}
+    {% if current_user.is_authenticated %}<a class="btn-small" href="/html/{{ h.id }}">← 作品页</a>{% endif %}
+  </div>
+  <p class="hint" style="margin:0 0 10px">
+    这是一个公开平台，无需登录网站也能使用。存档由发布者设置，所有访客共用一份（localStorage 存在本平台服务器）；
+    你的临时会话数据（sessionStorage）只保存在此浏览器，不会上传。
+  </p>
+  {{ boot|safe }}
+  <div class="plat-stage">
+    <iframe class="plat-frame" id="platFrame"
+        src="/platform/{{ key }}/raw"
+        sandbox="allow-scripts allow-modals allow-forms allow-popups allow-downloads"
+        allowfullscreen allow="fullscreen"></iframe>
+  </div>
+  <p class="hint" id="platErr" style="display:none;color:#c2410c"></p>
+</div>
+
+<div id="platFull"><div class="box">
+  <h2>⏳ 当前使用人数已满</h2>
+  <p>这个平台同时最多容纳 {{ maxc }} 位访客。请稍后再试，或登录网站账号使用（站内访问不占名额）。</p>
+  <a class="btn-small" href="javascript:location.reload()">🔄 重试</a>
+</div></div>
+
+<script>
+(function(){
+  var KEY = '{{ key }}';
+  var HID = {{ h.id }};        // WORK_BACKEND_V1：作品 id 由服务端模板注入，iframe 伪造不了
+  var TOK = '{{ tok }}';       // 站内登录用户为空串（不计数）
+  var AUTO = {{ 1 if authed else 0 }};
+  var frame = document.getElementById('platFrame');
+  if(!frame) return;
+  var win = frame.contentWindow;
+  var _rev = 0;
+
+  function toFrame(m){ try{ if(win) win.postMessage(m, '*'); }catch(e){} }
+  function showFull(){
+    var el = document.getElementById('platFull');
+    if(el) el.style.display = 'flex';
+    toFrame({__plat:1, type:'full'});
+  }
+  function hideFull(){ var el = document.getElementById('platFull'); if(el) el.style.display = 'none'; }
+
+  /* ---- 存档读写（父页面代调平台共享存档 API） ---- */
+  function storeLoad(){
+    return fetch('/api/platform/store?key=' + encodeURIComponent(KEY), {credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.ok){ _rev = j.rev || 0; toFrame({__plat:1, type:'data', key:KEY, data:j.data||{}, rev:_rev}); }
+        return j;
+      }).catch(function(){ return null; });
+  }
+  function storeSave(data, rev){
+    var body = {data: data||{}, rev: rev};
+    var url = '/api/platform/store?key=' + encodeURIComponent(KEY)
+              + (TOK ? '&tok=' + encodeURIComponent(TOK) : '');
+    return fetch(url, {method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.ok && j.rev) _rev = j.rev;
+        if(j && j.ok) toFrame({__plat:1, type:'data', key:KEY, data:data||{}, rev:_rev, remote:false});
+        else if(j && j.msg) showErr(j.msg);
+        return j;
+      }).catch(function(){ showErr('存档保存失败，请检查网络'); return null; });
+  }
+
+  /* ---- WORK_BACKEND_V1：作品后端处理器代调 ----
+     hid 由服务端模板注入；iframe 只能发 op/payload，附加不了身份，伪造不了作品。 */
+  function backendUrl(){
+    return '/api/work_backend/' + HID + '/call' + (TOK ? '?tok=' + encodeURIComponent(TOK) : '');
+  }
+  function backendCall(op, payload, rid){
+    var fd = new FormData();
+    fd.append('op', op);
+    fd.append('payload', JSON.stringify(payload || {}));
+    return fetch(backendUrl(), {method:'POST', credentials:'same-origin', body:fd})
+      .then(function(r){ return r.json(); });
+  }
+  // 同步 shim 写：提交整份 data 给 handler.js 裁决；成功用处理器快照回推覆盖，失败推回原值回滚
+  function backendSave(data, rev){
+    return backendCall('sync', {data: data || {}, rev: rev}).then(function(j){
+      if(j && j.ok){ _rev = j.rev || 0; }
+      // 无论成功失败都回推服务器裁决后的快照（失败时 j.data 仍是服务器当前值 → 本地回滚）
+      toFrame({__plat:1, type:'data', key:KEY, data:(j && j.data) || {}, rev:_rev,
+               remote:false, backendResult:(j ? {ok:!!j.ok, msg:j.msg||''} : {ok:false,msg:'网络错误'})});
+      if(j && !j.ok && j.msg) showErr('处理器：' + j.msg);
+      return j;
+    }).catch(function(){
+      toFrame({__plat:1, type:'data', key:KEY, data:data||{}, rev:rev, remote:false,
+               backendResult:{ok:false,msg:'后端服务连接失败'}});
+      showErr('后端服务连接失败'); return null;
+    });
+  }
+  // 异步严格接口：每次读写都过处理器，结果回传 iframe 的 window.ds Promise
+  function dsCall(rid, op, payload){
+    return backendCall(op, payload).then(function(j){
+      if(j && j.ok && j.data && op !== 'get' && op !== 'length' && op !== 'call'){
+        _rev = j.rev || 0;
+        toFrame({__plat:1, type:'data', key:KEY, data:j.data, rev:_rev, remote:false});
+      }
+      toFrame({__plat:1, type:'dsresult', rid:rid, result:j || {ok:false,msg:'无响应'}});
+      return j;
+    }).catch(function(){
+      toFrame({__plat:1, type:'dsresult', rid:rid, result:{ok:false,msg:'后端服务连接失败'}});
+      return null;
+    });
+  }
+  function showErr(msg){
+    var el = document.getElementById('platErr');
+    if(el){ el.style.display = 'block'; el.textContent = '⚠️ ' + msg; }
+  }
+
+  /* ---- 在线数刷新：所有页面都查（含站内登录），保证各端显示一致 ---- */
+  function setOnline(n, m){
+    var el = document.getElementById('platOnline');
+    if(el) el.textContent = '在线 ' + n + (m ? ' / ' + m : '');
+  }
+  function refreshOnline(){
+    return fetch('/api/platform/ping?key=' + encodeURIComponent(KEY), {credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.ok && j.online !== undefined) setOnline(j.online, j.maxc || 0);
+      }).catch(function(){});
+  }
+  setInterval(refreshOnline, 10000);
+  refreshOnline();
+
+  /* ---- 心跳：匿名访客续期；满员时进入排队，每 6 秒重试，有人退出自动恢复 ---- */
+  var queued = false;
+  var FULL_MAXC = {% if maxc %}{{ maxc }}{% else %}0{% endif %};
+  function ping(){
+    if(AUTO || !TOK) return Promise.resolve();
+    var fd = new FormData(); fd.append('tok', TOK); fd.append('key', KEY);
+    return fetch('/api/platform/ping', {method:'POST', credentials:'same-origin', body:fd})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(j && j.allowed === false){
+          if(!queued){ queued = true; showFull(); }
+        } else if(j && j.ok){
+          if(queued){ queued = false; hideFull(); }   // 排到名额了，自动恢复使用
+        }
+        if(j && j.online !== undefined) setOnline(j.online, FULL_MAXC);
+      }).catch(function(){});
+  }
+  setInterval(ping, queued ? 6000 : 30000);   // 排队时提高重试频率
+  setInterval(function(){ if(queued) ping(); }, 6000);
+  ping();
+
+  /* ---- 一键登录：iframe 请求身份，父页面代查 ---- */
+  function auth(rid){
+    fetch('/api/platform/auth', {credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ toFrame({__plat:1, type:'authresult', rid:rid, auth:j}); })
+      .catch(function(){ toFrame({__plat:1, type:'authresult', rid:rid, auth:{ok:false, logged_in:false}}); });
+  }
+
+  /* ---- 接收 iframe 消息 ---- */
+  window.addEventListener('message', function(e){
+    if(e.source !== win) return;
+    var d = e.data;
+    if(!d || d.__plat !== 1) return;
+    switch(d.type){
+      case 'load':   storeLoad(); break;
+      case 'save':   storeSave(d.data, d.rev); break;
+      case 'backend_save': backendSave(d.data, d.rev); break;
+      case 'ds':     dsCall(d.rid, d.op, d.payload); break;
+      case 'auth':   auth(d.rid); break;
+      case 'fs':
+        try{
+          var st = document.querySelector('.plat-stage');
+          if(!st) break;
+          if(d.on === false && document.exitFullscreen) document.exitFullscreen();
+          else if(d.on === true && st.requestFullscreen) st.requestFullscreen();
+          else if(document.fullscreenElement) document.exitFullscreen();
+          else if(st.requestFullscreen) st.requestFullscreen();
+        }catch(e){}
+        break;
+      case 'error':  showErr('作品脚本错误：' + (d.msg||'')); break;
+    }
+  });
+})();
+</script>
+</body>
+</html>

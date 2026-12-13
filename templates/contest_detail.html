@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ c.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>#C{{ '%04d'|format(c.id) }} {{ c.title }}</h1>
+        <a href="/contests" class="btn-small">← 比赛列表</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <div class="meta-row">
+            {% if c.ctype=='timed' %}<span class="tag timed">限时比赛</span>{% else %}<span class="tag practice">普通练习</span>{% endif %}
+            {% if state=='pending' %}<span class="tag pending">未开始</span>
+            {% elif state=='running' %}<span class="tag running">进行中</span>
+            {% elif state=='ended' %}<span class="tag ended">已结束</span>
+            {% else %}<span class="tag running">开放中</span>{% endif %}
+            {% if c.duration %}<span class="tag limit">限时 {{ c.duration }} 分钟</span>{% endif %}
+            {% if c.invite_code %}<span class="tag locked">🔒 需邀请码</span>{% endif %}
+        </div>
+        {% if c.description %}<p class="desc">{{ c.description }}</p>{% endif %}
+        <p class="meta-info">发布者：{{ c.owner_name }} ｜ 创建于 {{ c.created_at }}</p>
+        {% if c.ctype=='timed' %}<p class="meta-info">时间：{{ c.start_time }} ~ {{ c.end_time }}</p>{% endif %}
+        {% if can_see_problems %}
+        <p class="meta-info">共 {{ problems|length }} 题，满分 {{ total_score }} 分 ｜ 已报名 {{ pcount }} 人</p>
+        {% else %}
+        <p class="meta-info">已报名 {{ pcount }} 人</p>
+        {% endif %}
+    </div>
+
+    <div class="card section">
+        <h3>我的状态</h3>
+        {% if part %}
+            <p>已报名（{{ part.joined_at }}）{% if part.deadline %} ｜ 截止 {{ part.deadline }}{% endif %}</p>
+            {% if my_score %}
+                <p>当前得分：<b class="ac">{{ my_score.s or 0 }}</b> / {{ total_score }}
+                    {% if my_score.pend %}<span class="tag pending">{{ my_score.pend }} 题待判</span>{% endif %}</p>
+            {% endif %}
+            {% if state=='ended' %}
+                {% if part.submitted %}
+                    <p class="hint">已提交 ｜ 比赛已结束，可查看排名与原题</p>
+                {% else %}
+                    <p class="hint">比赛已结束（你未提交答卷）</p>
+                {% endif %}
+            {% elif state=='pending' %}
+                <p class="hint">已报名 ｜ 比赛尚未开始，请等待 {{ c.start_time }}</p>
+            {% elif part.submitted %}
+                <p class="hint">✅ 已提交答卷，不能再次作答</p>
+            {% else %}
+                <a href="/contest/{{ c.id }}/take" class="btn primary">{% if c.duration and not part.deadline %}✍️ 开始答题（进入后开始计时）{% else %}✍️ 继续答题{% endif %}</a>
+                <p class="hint">报名成功后不会自动进入答题页，请点上方按钮自行进入；若本场有限时，从首次进入答题页开始计时。</p>
+            {% endif %}
+        {% else %}
+            {% if state=='ended' %}
+                <p class="hint">比赛已结束，无法报名</p>
+            {% else %}
+                <form method="POST" class="join-form">
+                    <input type="hidden" name="action" value="join">
+                    {% if c.invite_code %}
+                        <input name="invite_code" placeholder="请输入邀请码" required>
+                    {% endif %}
+                    <button class="btn primary">✅ 报名参加</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    {% if part %}
+    <div class="card section">
+        <h3>📣 比赛公告</h3>
+        {% if my_anns %}
+            <p class="hint">你有 <b>{{ my_anns|length }}</b> 条未读公告（进入本页时已弹出）。</p>
+        {% else %}
+            <p class="hint">暂无新公告。</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card section">
+        <h3>题目列表（{% if can_see_problems %}{{ problems|length }}{% else %}🔒 保密{% endif %}）</h3>
+        {% if not can_see_problems %}
+        <p class="hint">🔒 比赛尚未开始，题目保密。开始后可作答，结束后可查看原题。</p>
+        {% else %}
+        {% if state=='ended' %}<p class="hint">比赛已结束，以下是本场原题。</p>{% endif %}
+        <table class="q-table small">
+            <tr><th class="c-id">#</th><th>题目</th><th class="c-diff">题型</th><th class="c-num">分值</th></tr>
+            {% for p in problems %}
+            <tr>
+                <td class="c-id mono">{{ loop.index }}</td>
+                <td>{{ p.title }}{% if p.ref_qid %}<span class="tag subject">题库 {{ fmt_qid(p.ref_qid) }}</span>{% endif %}</td>
+                <td><span class="tag qtype-{{ p.qtype }}">{{ QTYPE[p.qtype] }}</span></td>
+                <td>{{ p.score }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">暂无题目</td></tr>
+            {% endfor %}
+        </table>
+        {% endif %}
+    </div>
+
+    {% if is_owner or is_judge %}
+    <div class="card section">
+        <h3>📣 发布比赛公告</h3>
+        <form method="POST" action="/contest/{{ c.id }}/announce">
+            <input name="title" placeholder="公告标题（可选，默认「比赛公告」）" style="width:100%;margin-bottom:8px">
+            <textarea name="content" rows="3" placeholder="如：第3题题干有笔误，答案以 C 为准" style="width:100%" required></textarea>
+            <button class="btn primary" style="margin-top:8px">📢 发布</button>
+        </form>
+        <p class="hint">发布后，所有已报名的参赛者进入本页或答题页时会收到弹窗。</p>
+
+        {% if all_anns %}
+        <div class="ca-list">
+            {% for a in all_anns %}
+            <div class="ca-item">
+                <div class="ca-t">{{ a.title }}</div>
+                <div style="white-space:pre-wrap">{{ a.content }}</div>
+                <div class="ca-m">—— {{ a.author_name }} ｜ {{ a.created_at }}</div>
+                {% if is_owner or a.author_id == current_user.id %}
+                <form method="POST" action="/contest/announcement/{{ a.id }}/delete" style="margin-top:6px"
+                      onsubmit="return confirm('删除该公告？')">
+                    <button class="btn-small reject">删除</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card section">
+        <h3>判题者</h3>
+        <div class="judge-list">
+            {% for j in judges %}
+                <span class="tag judge">{{ j.nm }}
+                {% if is_owner and j.id != c.owner_id %}
+                    <a href="/contest/{{ c.id }}/judge_remove/{{ j.id }}" class="rm" onclick="return confirm('移除该判题者？')">×</a>
+                {% endif %}</span>
+            {% endfor %}
+        </div>
+        {% if is_owner %}
+        <form method="POST" action="/contest/{{ c.id }}/judges" class="add-judge">
+            <select name="uid" required>
+                <option value="">添加判题者...</option>
+                {% for u in all_users %}
+                    {% if u.id != c.owner_id %}
+                    <option value="{{ u.id }}">{{ u.name or u.student_id }}（{{ u.student_id }}）</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            <button class="btn-small">添加</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if is_owner and roster %}
+    <div class="card section">
+        <h3>⏱️ 计时与补时</h3>
+        <p class="hint">限时从选手<b>第一次进入答题页</b>开始计时（报名时不计时）。可给指定选手补时或扣减时间。</p>
+        <table class="tbl">
+            <tr><th>选手</th><th>状态</th><th>截止时间</th><th>已补时</th><th>补时（分钟）</th></tr>
+            {% for r in roster %}
+            <tr>
+                <td>{{ r.uname }}{% if r.sid and r.sid != r.uname %}（{{ r.sid }}）{% endif %}</td>
+                <td>
+                    {% if r.submitted %}✅ 已交卷
+                    {% elif r.cheated %}🚫 违规锁定
+                    {% elif r.locked %}🔒 退出锁定
+                    {% elif not r.deadline %}⏳ 未开始（进入答题页才计时）
+                    {% elif r.deadline < now_str %}⌛ 已超时
+                    {% else %}✍️ 作答中{% endif %}
+                </td>
+                <td>{{ r.deadline or '—' }}</td>
+                <td>{% if r.extra_minutes %}+{{ r.extra_minutes }} 分钟{% else %}—{% endif %}</td>
+                <td>
+                    <form method="POST" action="/contest/{{ c.id }}/extend" style="display:inline"
+                          onsubmit="return confirm('确认调整 {{ r.uname }} 的作答时间？')">
+                        <input type="hidden" name="uid" value="{{ r.user_id }}">
+                        <input type="number" name="minutes" value="10" style="width:70px" required>
+                        <button class="btn primary small">补时</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+
+    {% if is_owner or is_judge %}
+    <div class="card section">
+        <h3>🛡️ 防作弊 · 违规与豁免</h3>
+        <p class="hint">
+            本场设置：
+            {% if cheat_allow_resume == 0 %}
+            禁止中途退出 —— 学员离开答题页即锁定答卷，不可继续作答（<b>不扣分</b>，已填内容保留，比赛截止时自动提交，可豁免）
+            {% else %}
+            允许中途退出后继续作答（答案自动保存）
+            {% endif %}
+            ；切出 {{ cheat_max_switch }} 次 或 单次离开超过 {{ cheat_max_away }} 秒 判定违规（锁定 + 扣分）
+        </p>
+        {% if cheaters %}
+        <table class="tbl">
+            <tr><th>选手</th><th>判定原因</th><th>切出/退出</th><th>时间</th><th>状态</th><th>操作</th></tr>
+            {% for x in cheaters %}
+            <tr>
+                <td>{{ x.uname }}{% if x.sid and x.sid != x.uname %}（{{ x.sid }}）{% endif %}</td>
+                <td>{{ x.cheat_reason or '—' }}</td>
+                <td>{{ x.switch_count or 0 }} 次 / {{ x.leave_count or 0 }} 次</td>
+                <td>{{ x.cheat_at or '—' }}</td>
+                <td>{% if x.exempted %}<span style="color:#2e7d32">✅ 已豁免</span>
+                    {% elif x.cheated %}<span style="color:#c62828">🚫 已判违规</span>
+                    {% else %}<span style="color:#ef6c00">🔒 退出锁定（不扣分）</span>{% endif %}</td>
+                <td>
+                {% if is_owner %}
+                    {% if x.exempted %}
+                        <form method="POST" action="/contest/{{ c.id }}/unexempt" style="display:inline" onsubmit="return confirm('撤销豁免？该选手将重新按违规处理')">
+                            <input type="hidden" name="uid" value="{{ x.user_id }}">
+                            <button class="btn reject small">↩️ 撤销豁免</button>
+                        </form>
+                        {% if x.exempt_note %}<div class="hint">备注：{{ x.exempt_note }}</div>{% endif %}
+                    {% else %}
+                        <form method="POST" action="/contest/{{ c.id }}/exempt" style="display:inline" onsubmit="return confirm('确认豁免？将解锁该选手答卷：清除锁定/违规记录、撤销扣分、清零计数，可继续作答')">
+                            <input type="hidden" name="uid" value="{{ x.user_id }}">
+                            <input name="note" placeholder="豁免理由（可选）" style="width:160px">
+                            <button class="btn primary small">✅ 豁免误判</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        <p class="hint">被判违规的选手，其已填写的答卷内容均已保存，判题者仍可查看；豁免后可继续作答。</p>
+        {% else %}
+        <p class="hint">暂无违规记录。</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="quick-links">
+        {% if is_owner %}<a href="/editor/contest/{{ c.id }}" class="btn">✏️ 编辑题目与配图</a>{% endif %}
+        <a href="/contest/{{ c.id }}/rank" class="btn">📊 查看排名</a>
+        {% if state=='ended' or is_owner or is_judge %}
+            <a href="/contest/{{ c.id }}/problems" class="btn">📖 查看原题</a>
+        {% endif %}
+        {% if is_owner or is_judge %}
+            <a href="/contest/{{ c.id }}/judge" class="btn warn">⚖️ 判题（主观题）</a>
+        {% endif %}
+        {% if is_owner %}
+            <form method="POST" style="display:inline" onsubmit="return confirm('确定删除该比赛？所有答题记录将一并删除')">
+                <input type="hidden" name="action" value="delete">
+                <button class="btn reject">🗑️ 删除比赛</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% include '_mathjax.html' %}
+{% include '_contest_ann.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

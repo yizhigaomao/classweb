@@ -1,0 +1,390 @@
+    <div class="section card">
+        <h2>📁 资料共享</h2>
+        <p class="hint">单个文件上限 <b>{{ max_upload_mb() }} MB</b>
+            {% if current_user.is_admin %}（<a href="/settings">修改上限</a>）{% endif %}
+            ｜ 超过限制的文件建议用网盘分享</p>
+        <form id="uploadForm" method="POST" action="/upload" enctype="multipart/form-data" class="upload-form">
+            <select name="subject"><option>通用</option>{% for s in subjects %}<option>{{ s.subject }}</option>{% endfor %}</select>
+            {% if fixed_team_id %}
+            {# 团队页：归属固定，不可改成公开 #}
+            <input type="hidden" name="team_id" value="{{ fixed_team_id }}">
+            <input type="hidden" name="folder_id" id="folderIdInput" value="{{ cur_folder or 0 }}">
+            <span class="tag" style="background:#e3f2fd;color:#1565c0">🔒 归属 {{ fixed_team_name }}（仅成员可见）</span>
+            {% elif my_teams %}
+            <select name="team_id" title="归属团队">
+                <option value="">公开（所有人可见）</option>
+                {% for t in my_teams %}<option value="{{ t.id }}">👥 {{ t.name }}（仅成员可见）</option>{% endfor %}
+            </select>
+            {% endif %}
+            <input type="file" name="file" id="fileInput" required>
+            <input type="text" name="tags" id="tagsInput" placeholder="标签，逗号分隔（留空=通用）"
+                   style="max-width:200px" title="例如：期中,数学,重点">
+            <button type="submit" id="uploadBtn">{{ upload_btn_text or "上传资料" }}</button>
+        </form>
+
+        <p class="hint" style="margin:8px 0 12px">
+            {% set _kbps = effective_upload_kbps() %}
+            🚦 上传速度由管理员统一配置{% if _kbps > 0 %}：当前限速 <b>{{ _kbps }} KB/s</b>{% else %}（当前未限速）{% endif %}。个人无法自行调整，以保证全网带宽公平。
+        </p>
+
+        <div id="progressWrap" class="progress-wrap" style="display:none">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="progress-info">
+                <span id="progressText">准备中...</span>
+                <span id="progressPct">0%</span>
+            </div>
+            <div class="progress-detail" id="progressDetail"></div>
+        </div>
+
+<script>
+      var teamId = '{{ fixed_team_id or '' }}';
+    // ---- 分片上传（大文件不易中断，单片失败自动重试） ----
+    var CHUNK = {{ chunk_mb() }} * 1024 * 1024;   // 分片大小由管理员在系统设置中配置
+    // ---- 动态超时参数（管理员可在系统设置里调） ----
+    var TMO_BASE   = {{ timeout_base() }};    // 基础秒数：覆盖握手、排队等固定开销
+    var TMO_PER_MB = {{ timeout_per_mb() }};  // 每 1MB 额外分配多少秒
+    var TMO_MAX    = 600000;                  // 硬上限 10 分钟，防止无限等
+    // 前端不再自行限速：上传速率统一由服务端在 wsgi.input 层边收边限（真实 TCP 背压），
+    // 与「上传队列」完全一致。SPEED_LIMIT 恒为 0，小文件走直传、大文件走分片。
+    var SPEED_LIMIT = 0;
+    // DIRECT_PROGRESS_V1：服务端真实限速下，XHR upload.onprogress 不再平滑推进，
+    // 需用「已知限速 × 已用时间」预测进度，让直传进度条匀速走到 100%。
+    var RATE_KBPS = {{ effective_upload_kbps() }};   // 管理员配置的限速（KB/s），0=不限
+    var TMO_MIN    = 15000;                   // 硬下限 15 秒
+
+    // 实测速度样本：每片传完后记录 bytes/ms，用于动态修正后续片的超时
+    var spdSamples = [];
+    function pushSpeed(bytes, ms){
+      if(ms > 50 && bytes > 0){
+        spdSamples.push(bytes/ms);
+        if(spdSamples.length > 6) spdSamples.shift();   // 只保留最近6片
+      }
+    }
+    function avgSpeed(){
+      if(!spdSamples.length) return 0;
+      var t=0; for(var i=0;i<spdSamples.length;i++) t+=spdSamples[i];
+      return t/spdSamples.length;
+    }
+    /**
+     * 计算某片应该用多少毫秒超时
+     * 优先级：实测速度估算（更准） > 静态配置估算
+     * 再乘重试递增系数，并夹在上下限之间
+     */
+    function calcTimeout(bytes, retry){
+      var sec;
+      var spd = avgSpeed();                       // bytes/ms
+      if(spdSamples.length >= 2 && spd > 0){
+        // 用最近实测速度估：需要 bytes/spd 毫秒，再给 2 倍余量
+        sec = (bytes / spd / 1000) * 2.0;
+      } else {
+        // 还没攒够样本：按配置估算 30s + 每MB 15s
+        sec = TMO_BASE + (bytes/1024/1024) * TMO_PER_MB;
+      }
+      sec *= (1 + 0.5 * retry);                   // 每次重试放宽 50%
+      var ms = Math.round(sec * 1000);
+      if(ms > TMO_MAX) ms = TMO_MAX;
+      if(ms < TMO_MIN) ms = TMO_MIN;
+      return ms;
+    }
+    var uploadForm = document.getElementById('uploadForm');
+    if(uploadForm){
+      uploadForm.addEventListener('submit', function(e){
+        var fi = document.getElementById('fileInput');
+        if(!fi.files || !fi.files[0]) return;
+        e.preventDefault();
+
+        var wrap=document.getElementById('progressWrap'),
+            fill=document.getElementById('progressFill'),
+            ptext=document.getElementById('progressText'),
+            ppct=document.getElementById('progressPct'),
+            pdetail=document.getElementById('progressDetail'),
+            btn=document.getElementById('uploadBtn');
+
+        var LIMIT = {{ max_upload_mb() }} * 1024 * 1024;
+        var DIRECT_LIMIT = {{ direct_mb() }} * 1024 * 1024;
+        var f = fi.files[0];
+        if(f.size > LIMIT){
+          alert('文件 ' + fmtSize(f.size) + ' 超过上限 ' + {{ max_upload_mb() }} + ' MB。\n建议改用网盘分享链接。');
+          return;
+        }
+        var subject = uploadForm.querySelector('select[name=subject]').value;
+      var _tsel = uploadForm.querySelector('select[name=team_id]');
+      if(_tsel){ teamId = _tsel.value || ''; }   // 团队页无下拉时保留隐藏字段的固定值
+      var _fIn = document.getElementById('folderIdInput');
+      var _tIn = document.getElementById('tagsInput');
+      var folderId = _fIn ? (_fIn.value || '0') : '0';
+      var tagsVal  = _tIn ? (_tIn.value || '') : '';
+
+        // 小文件 -> 一次性上传；大文件 -> 分片。
+        // 但一旦设置了速度上限，就必须走分片：一次性 send 无法中途限速，
+        // 浏览器会把整包塞进缓冲区，进度条会虚高。
+        if(SPEED_LIMIT <= 0 && DIRECT_LIMIT > 0 && f.size < DIRECT_LIMIT){
+          // DIRECT_SCOPE_FIX_V1：folderId/tagsVal 是本回调的局部变量，
+          // 必须显式传给 directUpload，否则函数内引用会 ReferenceError 中断发送（进度条卡 0%）。
+          directUpload(f, subject, wrap, fill, ptext, ppct, pdetail, btn, folderId, tagsVal);
+          return;
+        }
+
+        var total = Math.ceil(f.size / CHUNK) || 1;
+        var PAR = {{ upload_parallel() }};          // 并发路数（管理员在系统设置配置）
+        // uploadId 用「文件指纹」而非随机数：
+        // 同一文件重传时服务端仍能认出已收到的分片，只补传缺失部分（断点续传）
+        var uid = 'fp' + f.size.toString(36) + '_' + String(f.lastModified || 0).toString(36);
+        var uploaded = 0, startTime = Date.now(), lastLoaded = 0, lastTime = startTime;
+        var flowStart = Date.now();                 // 限速用的流量起始时刻
+        var okCount = 0;                            // 已成功片数
+        var failed = [];                            // 失败片索引
+
+        wrap.style.display='block'; btn.disabled=true; btn.textContent='上传中...';
+        fill.style.width='0%'; ppct.textContent='0%'; ptext.textContent='开始上传...';
+        pdetail.textContent = fmtSize(f.size) + ' 共 ' + total + ' 片（每片 ' + {{ chunk_mb() }}
+            + ' MB，' + (PAR>1 ? PAR+' 路并发' : '串行') + '）';
+
+        function upd(sent){
+          var pct = Math.min(100, Math.round(sent*100/f.size));
+          fill.style.width = pct+'%'; ppct.textContent = pct+'%';
+          var now=Date.now(), dt=(now-lastTime)/1000;
+          if(dt>=0.5){
+            var speed=(sent-lastLoaded)/dt;
+            var remain=(f.size-sent)/(speed||1);
+            pdetail.textContent = fmtSize(sent)+' / '+fmtSize(f.size)
+              + '　速度 '+fmtSize(speed)+'/s'
+              + '　剩余约 '+fmtTime(remain)
+              + '　第 '+Math.min(total,Math.floor(sent/CHUNK)+1)+'/'+total+' 片';
+            lastLoaded=sent; lastTime=now;
+          }
+        }
+
+        function sendChunk(i, retry, done){
+          retry = retry || 0;
+          var start = i*CHUNK;
+          var blob = f.slice(start, Math.min(start+CHUNK, f.size));
+          var fd = new FormData();
+          fd.append('uploadId', uid); fd.append('index', i);
+          fd.append('total', total);  fd.append('file', blob);
+
+          var xhr = new XMLHttpRequest();
+          xhr.open('POST','/upload_chunk',true);
+          var tmo = calcTimeout(blob.size, retry);
+          xhr.timeout = tmo;
+          var t0 = Date.now();
+          function doneOk(){
+            pushSpeed(blob.size, Date.now()-t0);
+            uploaded += blob.size; okCount++; upd(uploaded);
+            throttle(done);
+          }
+          // 限速：已发字节 / 目标速率 = 理论应耗时；提前完成就等一会儿再发下一片
+          function throttle(cb){
+            if(!(SPEED_LIMIT > 0)){ cb(true); return; }
+            var targetBps = SPEED_LIMIT * 1024 * 1024;          // 字节/秒
+            var shouldMs  = (uploaded / targetBps) * 1000;      // 发这么多字节本该花多久
+            var realMs    = Date.now() - flowStart;
+            var wait      = Math.round(shouldMs - realMs);
+            if(wait > 10){
+              ptext.textContent = '上传中...（限速 '
+                + SPEED_LIMIT + ' MB/s，' + Math.ceil(wait/1000) + 's 后继续）';
+              setTimeout(function(){ cb(true); }, Math.min(wait, 5000));
+            } else {
+              cb(true);
+            }
+          }
+          // 失败/超时不再当场重试：先把所有片甩完，最后统一向服务端问缺哪几片再补。
+          // 这样不会因为单片卡住而阻塞后面的片，也不会重复传服务端其实已收到的片。
+          function retryOrFail(why){
+            ptext.textContent = '第 '+(i+1)+' 片'+why+'，稍后统一补传';
+            done(false);
+          }
+          xhr.onload = function(){
+            if(xhr.status>=200 && xhr.status<400){ doneOk(); }
+            else retryOrFail('失败');
+          };
+          xhr.ontimeout = function(){ retryOrFail('超时（已给 '+Math.round(tmo/1000)+' 秒）'); };
+          xhr.onerror  = function(){ retryOrFail('网络中断'); };
+          xhr.send(fd);
+        }
+
+        // ---- 并发池：同时最多 PAR 片在传；全部结束后补传失败片 ----
+        function runBatch(list, cb){
+          if(list.length === 0){ cb(); return; }
+          var idx = 0, pending = 0, finished = 0;
+          var modeTxt = PAR > 1 ? ('并发 '+PAR+' 路') : '串行';
+          function oneDone(ok){
+            finished++; pending--;
+            ptext.textContent = '上传中...（'+modeTxt+'，已完成 '+finished+'/'+list.length+'）';
+            if(finished >= list.length){ cb(); return; }
+            if(idx < list.length){ pending++; sendChunk(list[idx++], 0, oneDone); }
+          }
+          var n = Math.min(PAR, list.length);
+          for(var k=0;k<n;k++){ pending++; sendChunk(list[idx++], 0, oneDone); }
+        }
+
+        function merge(){
+          ptext.textContent='全部上传完成，正在合并...';
+          var fd=new FormData();
+          fd.append('uploadId',uid); fd.append('total',total);
+          fd.append('subject',subject); fd.append('filename',f.name); fd.append('size',f.size);
+          fd.append('team_id', teamId);
+          fd.append('folder_id', folderId); fd.append('tags', tagsVal);
+          var xhr=new XMLHttpRequest();
+          xhr.open('POST','/upload_merge',true);
+          xhr.onload=function(){
+            var ok=false,msg='';
+            try{ var r=JSON.parse(xhr.responseText); ok=r.ok; msg=r.msg||''; }catch(e){}
+            if(ok){
+              fill.style.width='100%'; ppct.textContent='100%';
+              ptext.textContent='完成，正在刷新...';
+              setTimeout(function(){ window.location.reload(); },500);
+            }else{
+              ptext.textContent=msg||'合并失败';
+              btn.disabled=false; btn.textContent={{ (upload_btn_text or "上传资料")|tojson }};
+            }
+          };
+          xhr.onerror=function(){
+            ptext.textContent='合并请求失败'; btn.disabled=false; btn.textContent={{ (upload_btn_text or "上传资料")|tojson }};
+          };
+          xhr.send(fd);
+        }
+
+        // ---- 流程：并发甩完所有片 -> 问服务端缺哪几片 -> 只补传缺失 -> 再校验 -> 合并 ----
+        function askMissing(cb){
+          var fd = new FormData();
+          fd.append('uploadId', uid); fd.append('total', total);
+          var x = new XMLHttpRequest();
+          x.open('POST','/upload_check',true);
+          x.onload = function(){
+            try{
+              var r = JSON.parse(x.responseText);
+              if(r && r.ok){ cb(r.missing || [], r.done || 0); return; }
+            }catch(e){}
+            cb(null, 0);   // 解析失败 -> 交给下面兜底
+          };
+          x.onerror = function(){ cb(null, 0); };
+          x.send(fd);
+        }
+
+        function finishOrPatch(round){
+          round = round || 0;
+          ptext.textContent = '校验分片完整性...';
+          askMissing(function(missing, done){
+            if(missing === null){
+              ptext.textContent='无法校验分片，正在重试...';
+              setTimeout(function(){ finishOrPatch(round); }, 1500);
+              return;
+            }
+            if(missing.length === 0){
+              pdetail.textContent = '全部 '+total+' 片已就位，正在合并';
+              merge(); return;
+            }
+            if(round >= 3){
+              ptext.textContent = '仍有 '+missing.length+' 片缺失（已补传3轮），已停止。'
+                + '可在系统设置调小分片或调大「每MB超时秒数」后重传。';
+              btn.disabled=false; btn.textContent={{ (upload_btn_text or "上传资料")|tojson }};
+              return;
+            }
+            ptext.textContent = '缺 '+missing.length+' 片，第 '+(round+1)+' 轮补传...';
+            // 补传时降到较低并发，避免再次互相挤占
+            var savedPar = PAR; PAR = Math.max(1, Math.min(2, PAR));
+            runBatch(missing, function(){
+              PAR = savedPar;
+              setTimeout(function(){ finishOrPatch(round+1); }, 400);
+            });
+          });
+        }
+
+        // 开传前先问一次：已有哪些片？只上传缺失的（断点续传，重传秒进）
+        askMissing(function(missing, done){
+          if(missing === null || missing.length >= total){
+            var all = []; for(var q=0;q<total;q++) all.push(q);
+            runBatch(all, function(){ finishOrPatch(0); });
+            return;
+          }
+          if(done > 0){
+            uploaded = done * CHUNK;
+            upd(Math.min(uploaded, f.size));
+            ptext.textContent = '发现已上传 '+done+'/'+total+' 片，继续传剩余 '+missing.length+' 片（断点续传）';
+          }
+          runBatch(missing, function(){ finishOrPatch(0); });
+        });
+      });
+    }
+    // ---- 小文件：一次性上传，速度最快 ----
+    function directUpload(f, subject, wrap, fill, ptext, ppct, pdetail, btn, folderId, tagsVal){
+      wrap.style.display='block'; btn.disabled=true; btn.textContent='上传中...';
+      fill.style.width='0%'; ppct.textContent='0%';
+      ptext.textContent='直接上传中...';
+      pdetail.textContent = fmtSize(f.size);
+
+      var fd = new FormData();
+      fd.append('subject', subject);
+      fd.append('team_id', teamId);
+      fd.append('folder_id', folderId); fd.append('tags', tagsVal);
+      fd.append('file', f);
+
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST','/upload_direct',true);
+      xhr.timeout = 0;   // 大文件不设超时，避免误杀慢速传输
+
+      var startTime = Date.now(), lastLoaded = 0, lastTime = startTime;
+      var realLoaded = 0, timer = null, finished = false;
+      // DIRECT_PROGRESS_V1：服务端边收边限时，upload.onprogress 不随背压推进。
+      // 按「限速 × 已用时」预测已传字节，定时器驱动进度条匀速前进；
+      // 真实 onprogress 到达时取较大者，避免预测偏慢时回退。
+      function showProgress(sent){
+        var pct = Math.min(100, Math.round(sent*100/f.size));
+        fill.style.width = pct+'%'; ppct.textContent = pct+'%';
+        var now=Date.now(), dt=(now-lastTime)/1000;
+        if(dt>=0.4){
+          var speed=(sent-lastLoaded)/dt;
+          var remain=(f.size-sent)/(speed||1);
+          pdetail.textContent = fmtSize(sent)+' / '+fmtSize(f.size)
+            + '　速度 '+fmtSize(speed)+'/s　剩余约 '+fmtTime(remain);
+          lastLoaded=sent; lastTime=now;
+        }
+      }
+      if(RATE_KBPS > 0){
+        timer = setInterval(function(){
+          if(finished) return;
+          // 预测最多到 99%，最后 1% 留给服务端回包，避免提前显示 100% 卡住
+          var predicted = Math.min(f.size*0.99, (Date.now()-startTime)/1000 * RATE_KBPS*1024);
+          showProgress(Math.max(realLoaded, predicted));
+        }, 200);
+      }
+      xhr.upload.onprogress = function(ev){
+        if(!ev.lengthComputable) return;
+        realLoaded = Math.max(realLoaded, ev.loaded);
+        if(!timer) showProgress(realLoaded);   // 不限速时仍用真实进度
+      };
+      function stopTimer(){ finished=true; if(timer){ clearInterval(timer); timer=null; } }
+      xhr.onload = function(){
+        stopTimer();
+        var ok=false,msg='';
+        try{ var r=JSON.parse(xhr.responseText); ok=r.ok; msg=r.msg||''; }catch(e){}
+        if(ok){
+          fill.style.width='100%'; ppct.textContent='100%';
+          ptext.textContent='完成，正在刷新...';
+          setTimeout(function(){ window.location.reload(); },500);
+        }else{
+          ptext.textContent = msg || '上传失败';
+          btn.disabled=false; btn.textContent={{ (upload_btn_text or "上传资料")|tojson }};
+        }
+      };
+      xhr.onerror = function(){
+        stopTimer();
+        ptext.textContent='网络错误，上传失败';
+        btn.disabled=false; btn.textContent={{ (upload_btn_text or "上传资料")|tojson }};
+      };
+      xhr.send(fd);
+    }
+
+    function fmtSize(b){
+      if(!b && b!==0) return '0 B';
+      var u=['B','KB','MB','GB'], i=0; b=parseFloat(b);
+      while(b>=1024 && i<3){ b/=1024; i++; }
+      return (i===0?Math.round(b):b.toFixed(1))+' '+u[i];
+    }
+    function fmtTime(s){
+      if(!isFinite(s)||s<0) return '--';
+      if(s<60) return Math.round(s)+' 秒';
+      return Math.floor(s/60)+' 分 '+Math.round(s%60)+' 秒';
+    }
+</script>

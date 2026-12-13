@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>答题 - {{ c.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% if anti %}
+<div id="antiBar" class="anti-bar">
+    🛡️ 反作弊监控中
+    <span class="anti-info">
+    {% if cheat_allow_resume == 0 %}
+        切出 <b id="antiCount">0</b>/{{ cheat_max_switch }} 次
+        ｜ 单次超过 {{ cheat_max_away }} 秒直接判定违规
+        ｜ <b>禁止中途退出</b>：离开本页即锁定答卷，不可再次作答
+    {% else %}
+        切出 <b id="antiCount">0</b>/{{ cheat_max_switch }} 次
+        ｜ 单次超过 {{ cheat_max_away }} 秒直接判定
+        ｜ 中途退出不算违规，答案自动保存，可再次进入继续作答
+    {% endif %}
+    </span>
+</div>
+{% endif %}
+
+{% include '_navbar.html' %}
+{% if edit_notices %}
+<div class="card section" style="background:#fff8e6;border:1px solid #f0d38a">
+  {% for n in edit_notices %}<p style="margin:4px 0;color:#8a5a00">⚠️ {{ n }}</p>{% endfor %}
+</div>
+{% endif %}
+
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% if part.deadline %}
+    <div class="countdown card" id="cdBox">
+        ⏱️ 剩余时间：<b id="cdText">--:--</b>
+        <span class="hint">（截止 {{ part.deadline }}）</span>
+    </div>
+    {% endif %}
+
+    {% if overtime %}
+        <p class="error">答题时间已结束，无法继续提交。</p>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data">
+        {% for p in problems %}
+        {% set a = saved.get(p.id) %}
+        <div class="question card">
+            <p class="q-text">
+                <b>{{ loop.index }}.</b>
+                <span class="tag qtype-{{ p.qtype }}">{{ QTYPE[p.qtype] }}</span>
+                <span class="tag score">{{ p.score }}分</span>
+                {{ p.title }}
+            </p>
+            <p class="q-content">{{ p.content }}</p>
+            {% for im in pb_images(p) %}<img src="{{ im.url }}" class="q-img" alt="题干图片">{% endfor %}
+
+            {% if p.qtype == 'choice' %}
+                <label><input type="radio" name="p{{ p.id }}" value="A" {% if a and a.answer_text=='A' %}checked{% endif %} {% if overtime %}disabled{% endif %}> A. {{ p.option_a }}</label>
+                <label><input type="radio" name="p{{ p.id }}" value="B" {% if a and a.answer_text=='B' %}checked{% endif %} {% if overtime %}disabled{% endif %}> B. {{ p.option_b }}</label>
+                <label><input type="radio" name="p{{ p.id }}" value="C" {% if a and a.answer_text=='C' %}checked{% endif %} {% if overtime %}disabled{% endif %}> C. {{ p.option_c }}</label>
+                <label><input type="radio" name="p{{ p.id }}" value="D" {% if a and a.answer_text=='D' %}checked{% endif %} {% if overtime %}disabled{% endif %}> D. {{ p.option_d }}</label>
+
+            {% elif p.qtype == 'fill' %}
+            {% if p.judge_mode == 2 %}<p class="hint">填区间内<b>任意数值</b>即可（分数也行）。</p>{% elif p.judge_mode == 3 %}<p class="hint">作答需包含题目要求的要素，表述可不同。</p>{% endif %}
+
+                <input name="p{{ p.id }}" placeholder="填写答案" value="{{ a.answer_text if a else '' }}" {% if overtime %}disabled{% endif %}>
+
+            {% elif p.qtype == 'special' %}
+                <p class="hint">解答题（special judge）：作答中<b>包含</b>指定关键串即判对。</p>
+                <textarea name="p{{ p.id }}" rows="3" placeholder="写下你的解答..." {% if overtime %}disabled{% endif %}>{{ a.answer_text if a else '' }}</textarea>
+
+            {% else %}
+                <p class="hint">主观题：可用文字作答，也可上传图片（截图/手写拍照）</p>
+                <textarea name="p{{ p.id }}" rows="4" placeholder="在此作答..." {% if overtime %}disabled{% endif %}>{{ a.answer_text if a else '' }}</textarea>
+                <input type="file" name="p{{ p.id }}_img" accept="image/*" {% if overtime %}disabled{% endif %}>
+                {% if a and a.answer_image %}
+                    <p class="hint">已上传：<a href="/download/{{ a.answer_image }}" target="_blank">{{ a.answer_image }}</a></p>
+                {% endif %}
+            {% endif %}
+
+            {% if a %}
+                <p class="ans-status">
+                    {% if p.qtype=='subjective' %}
+                        {% if a.judge_score is not none %}
+                            <span class="tag ac">判题者给分：{{ a.judge_score }} / {{ p.score }}</span>
+                            {% if a.judge_comment %}<span class="hint">评语：{{ a.judge_comment }}</span>{% endif %}
+                        {% else %}
+                            <span class="tag pending">已提交，等待判分</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="tag {% if a.auto_score %}ac{% else %}wa{% endif %}">自动判分：{{ a.auto_score }} / {{ p.score }}</span>
+                    {% endif %}
+                </p>
+            {% endif %}
+        </div>
+        {% else %}
+        <p class="empty">本场比赛暂无题目</p>
+        {% endfor %}
+
+        {% if not overtime %}
+            <button type="submit" class="btn primary big"
+                onclick="return confirm('提交后将无法再次作答，确定提交吗？')">提交全部答案</button>
+        {% endif %}
+    </form>
+    <p class="hint">
+        ⚠️ <b>提交后不可再次进入作答</b>，请在提交前确认所有题目已完成。
+        主观题需判题者评分后才计入总分。
+    </p>
+</div>
+
+{% if part.deadline %}
+<script>
+(function(){
+  var deadline = new Date("{{ part.deadline }}".replace(' ','T'));
+  function tick(){
+    var now=new Date(), diff=Math.floor((deadline-now)/1000);
+    var t=document.getElementById('cdText');
+    if(!t) return;
+    if(diff<=0){ t.textContent='00:00'; t.parentNode.className='countdown card over'; return; }
+    var m=Math.floor(diff/60), s=diff%60;
+    t.textContent = (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+    setTimeout(tick,1000);
+  }
+  tick();
+})();
+</script>
+{% endif %}
+<script>
+/* ===== 答卷自动暂存：定时保存 + 离开页面时立即保存（答案不丢，可再次进入继续答） ===== */
+(function(){
+  var CID = {{ c.id }};
+  var LOCKED = {{ 'true' if (part.cheated or part.locked) else 'false' }};
+  var SUBMITTED = {{ 'true' if part.submitted else 'false' }};
+  if(LOCKED || SUBMITTED) return;
+
+  function collect(){
+    var ans = {};
+    var els = document.querySelectorAll('input[name^="p"], textarea[name^="p"]');
+    for(var i=0;i<els.length;i++){
+      var el = els[i], nm = el.name || '';
+      if(nm.indexOf('_img') >= 0) continue;
+      var mm = nm.match(/^p(\d+)$/);
+      if(!mm) continue;
+      var pid = mm[1];
+      if(el.type === 'radio'){ if(el.checked) ans[pid] = el.value; }
+      else if(el.type === 'file'){ continue; }
+      else { ans[pid] = el.value; }
+    }
+    return ans;
+  }
+  function save(async){
+    try{
+      var body = JSON.stringify({answers: collect()});
+      if(navigator.sendBeacon){
+        var b = new Blob([body], {type:'application/json'});
+        if(navigator.sendBeacon('/contest/' + CID + '/draft', b)) return;
+      }
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/contest/' + CID + '/draft', async !== false);
+      xhr.setRequestHeader('Content-Type','application/json');
+      xhr.send(body);
+    }catch(e){}
+  }
+  window.__saveDraft = save;
+
+  // 定时自动暂存（每 20 秒）
+  setInterval(function(){ save(true); }, 20000);
+  // 输入后 3 秒暂存（防抖）
+  var tmr = null;
+  document.addEventListener('input', function(){
+    if(tmr) clearTimeout(tmr);
+    tmr = setTimeout(function(){ save(true); }, 3000);
+  }, true);
+  document.addEventListener('change', function(){ save(true); }, true);
+  // 切走/关闭前立即保存
+  window.addEventListener('pagehide', function(){ save(false); });
+  window.addEventListener('beforeunload', function(){ save(false); });
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) save(false);
+  });
+})();
+</script>
+{% if anti %}
+<script>
+(function(){
+  var CID = {{ c.id }};
+  var MAX_SWITCH = {{ cheat_max_switch }};
+  var MAX_AWAY   = {{ cheat_max_away }};
+  var ALLOW_RESUME = {{ 1 if cheat_allow_resume != 0 else 0 }};
+  var locked = false;
+  var count = 0;
+  var hideStart = null;
+
+  // ---- 进入即尝试全屏 ----
+  function goFull(){
+    var el = document.documentElement;
+    try{
+      if(el.requestFullscreen) el.requestFullscreen();
+      else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else if(el.msRequestFullscreen) el.msRequestFullscreen();
+    }catch(e){}
+  }
+  goFull();
+  document.addEventListener('click', function(){
+    if(!document.fullscreenElement && !locked){ goFull(); }
+  }, true);
+
+  function report(kind, away){
+    if(locked) return;
+    try{
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/contest/' + CID + '/cheat', true);
+      xhr.setRequestHeader('Content-Type','application/json');
+      xhr.onload = function(){
+        var r = {};
+        try{ r = JSON.parse(xhr.responseText); }catch(e){}
+        if(r.locked || r.cheated){
+          locked = true;
+          lockPage(r.msg || '检测到违规，答卷已锁定', !!r.cheated);
+        } else {
+          count = r.count || count;
+          var el = document.getElementById('antiCount');
+          if(el) el.textContent = count;
+        }
+      };
+      xhr.onerror = function(){};
+      xhr.send(JSON.stringify({kind: kind, away: away}));
+    }catch(e){}
+  }
+
+  function lockPage(msg, isCheat){
+    var tail = isCheat
+      ? ('本次比赛成绩作废，并扣除 {{ cheat_penalty }} 基础分（每天恢复 10 分）。<br>' +
+         '如属误判（如来电、系统弹窗），请联系比赛发布者豁免。')
+      : ('已填内容已保留，比赛结束时将自动提交，<b>不扣分</b>。<br>' +
+         '如需继续作答，请联系比赛发布者豁免。');
+    document.body.innerHTML =
+      '<div style="max-width:600px;margin:80px auto;padding:30px;' +
+      'background:#fff;border-radius:12px;text-align:center;' +
+      'box-shadow:0 4px 16px rgba(0,0,0,.15);font-family:sans-serif">' +
+      '<h1 style="color:#e53935;font-size:26px">' + (isCheat ? '🚫 答卷已锁定' : '🔒 已离开答题页，答卷锁定') + '</h1>' +
+      '<p style="margin:18px 0;color:#555;line-height:1.8">' + (msg||'') + '</p>' +
+      '<p style="color:#999;font-size:13px">' + tail + '</p>' +
+      '<p style="margin-top:20px"><a href="/contest/' + CID +
+      '" style="color:#1a73e8">返回比赛页</a></p></div>';
+    try{ if(document.exitFullscreen) document.exitFullscreen(); }catch(e){}
+  }
+
+  // ---- 检测切出标签页 ----
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){
+      hideStart = Date.now();
+    } else if(hideStart !== null){
+      var away = Math.round((Date.now() - hideStart) / 1000);
+      hideStart = null;
+      count++;
+      var el = document.getElementById('antiCount');
+      if(el) el.textContent = count;
+      report('visibility', away);
+    }
+  });
+
+  // ---- 检测切出窗口（失焦） ----
+  window.addEventListener('blur', function(){
+    if(document.hidden) return;      // 已由 visibilitychange 处理
+    hideStart = Date.now();
+  });
+  window.addEventListener('focus', function(){
+    if(hideStart !== null){
+      var away = Math.round((Date.now() - hideStart) / 1000);
+      hideStart = null;
+      count++;
+      var el = document.getElementById('antiCount');
+      if(el) el.textContent = count;
+      report('blur', away);
+    }
+  });
+
+  // ---- 主动退出（退到首页 / 关浏览器）：只上报一次 leave，默认不算违规 ----
+  var leaveSent = false;
+  function reportLeave(){
+    if(locked || leaveSent) return;
+    leaveSent = true;
+    try{
+      var body = JSON.stringify({kind:'leave', away:0});
+      if(navigator.sendBeacon){
+        var b = new Blob([body], {type:'application/json'});
+        navigator.sendBeacon('/contest/' + CID + '/cheat', b);
+      } else {
+        var x = new XMLHttpRequest();
+        x.open('POST', '/contest/' + CID + '/cheat', false);
+        x.setRequestHeader('Content-Type','application/json');
+        x.send(body);
+      }
+    }catch(e){}
+  }
+  window.addEventListener('pagehide', reportLeave);
+
+  // ---- 离开页面前提示：仅严格模式才拦截 ----
+  window.addEventListener('beforeunload', function(e){
+    if(locked) return;
+    if(ALLOW_RESUME === 0){
+      e.preventDefault();
+      e.returnValue = '本场禁止中途退出：离开后将锁定答卷，不能继续作答（已填内容保留，不扣分）。';
+      return e.returnValue;
+    }
+  });
+})();
+</script>
+{% endif %}
+{% include '_mathjax.html' %}
+{% include '_contest_ann.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

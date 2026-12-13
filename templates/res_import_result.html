@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>导入结果 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container res-wrap">
+<div class="header"><h1>📥 导入结果</h1><a class="btn-small" href="/res">← 校本资源</a></div>
+<div class="card section">
+  <h3>✅ 成功导入 {{ results|length }} 份</h3>
+  {% for code, title, n in results %}
+  <p><span class="res-code">{{ code }}</span> {{ title }}（{{ n }} 题）
+    <a href="/res?q={{ code }}" class="btn-small" style="margin-left:8px">查看</a></p>
+  {% else %}<p class="empty">没有成功导入的试卷</p>{% endfor %}
+</div>
+{% if errs %}<div class="card section">
+  <h3>⚠️ 需要处理的问题</h3>
+  {% for e in errs %}<p class="res-bad">{{ e }}</p>{% endfor %}
+</div>{% endif %}
+<div class="res-ops"><a class="btn-small primary" href="/res/import">继续导入</a>
+<a class="btn-small" href="/res">返回列表</a></div>
+</div>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

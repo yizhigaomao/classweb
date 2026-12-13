@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>团队 HTML 作品</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="wrap">
+<div class="header"><h1>🧩 {{ t.name }} · 内部作品</h1><a class="btn-small" href="/team/{{ tid }}">← 团队主页</a></div>
+<div class="ops"><a class="btn-small primary" href="/team/{{ tid }}/html/new">➕ 发布团队作品</a></div>
+<p class="hint">仅团队成员可见，不参与公开审核。</p>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+<div class="card">
+{% if rows %}{% for h in rows %}
+<div class="li"><b><a href="/html/{{ h.id }}">{{ h.title }}</a></b> <span class="hint">by {{ h.uname }} ｜ 浏览 {{ h.views or 0 }}</span></div>
+{% endfor %}{% else %}<p class="hint">本团队还没有作品。</p>{% endif %}</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+flask==3.0.0
+flask-login==0.6.3
+waitress>=2.1,<4
+psutil>=5.9,<7
+pypdf>=4,<8

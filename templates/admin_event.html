@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活动页管理</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="wrap">
+  <div class="header">
+    <h1>🎪 活动页管理</h1>
+    <a class="btn-small" href="/more">← 更多功能</a>
+    {% if ev %}<a class="btn-small" href="/xmas" target="_blank">预览活动页 ↗</a>{% endif %}
+  </div>
+  {% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+  <p class="hint">
+    活动页和「HTML 作品」差不多，区别是：<b>只有主管理员能上传</b>，且上传的 HTML 会<b>铺满导航栏以下整屏</b>。
+    用户在页面底部写寄语、领取活动奖励（本活动：🎄 圣诞主题 + 66 学币）。
+  </p>
+
+  <div class="section card">
+    <h3 style="margin-top:0">活动列表</h3>
+    <table>
+      <thead><tr><th>活动</th><th>标题</th><th>状态</th><th>寄语</th><th>公开时间</th><th>更新时间</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><code>{{ r.slug }}</code></td>
+        <td>{{ r.title or slugs.get(r.slug, r.slug) }}</td>
+        <td>{% if r.enabled %}<b style="color:#0f9d58">已开放</b>{% else %}<span class="muted">未开放</span>{% endif %}</td>
+        <td>{{ r.msg_count or 0 }}</td>
+        <td>{{ r.reveal }}</td>
+        <td>{{ r.updated_at or '—' }}</td>
+        <td><a class="btn-small" href="/admin/event/{{ r.slug }}">编辑 / 上传</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if ev %}
+  <div class="section card">
+    <h3 style="margin-top:0">编辑：{{ ev.title or slugs.get(ev.slug, ev.slug) }}</h3>
+    <form method="POST" action="/admin/event/{{ ev.slug }}" enctype="multipart/form-data">
+      <label class="field">活动标题
+        <input name="title" value="{{ ev.title or '' }}" maxlength="60" placeholder="{{ slugs.get(ev.slug, '') }}">
+      </label>
+      <label class="field">寄语公开时间（到点前大家只看得到自己那句）
+        <input type="datetime-local" name="reveal" value="{{ (reveal|default(reveal_default))|replace(' ','T') }}">
+      </label>
+      <label class="field" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" name="enabled" value="1" {% if ev.enabled %}checked{% endif %} style="width:auto">
+        开放活动（开放后全站导航栏出现「🎄 圣诞活动」入口）
+      </label>
+      <label class="field">上传 HTML 文件（.html，上限 4MB）
+        <input type="file" name="file" accept=".html,.htm">
+      </label>
+      <label class="field">或直接粘贴 HTML
+        <textarea name="content" rows="18" spellcheck="false"
+          style="font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.5">{{ ev.content or '' }}</textarea>
+      </label>
+      <p class="hint">上传文件会覆盖文本框内容；两者都为空时，活动页显示内置的圣诞树场景。</p>
+      <button class="btn primary" type="submit">保存</button>
+    </form>
+  </div>
+
+  <div class="section card">
+    <h3 style="margin-top:0">寄语（{{ msg_count or 0 }} 条）</h3>
+    {% if msgs %}
+    <table>
+      <thead><tr><th>ID</th><th>用户</th><th>寄语</th><th>时间</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for m in msgs %}
+      <tr>
+        <td>{{ m.id }}</td>
+        <td>{{ m.user_name }} <span class="muted">#{{ m.user_id }}</span></td>
+        <td style="max-width:420px;word-break:break-word">{{ m.content }}</td>
+        <td class="muted">{{ m.created_at }}</td>
+        <td>
+          <form method="POST" action="/admin/event/{{ ev.slug }}/msg_delete/{{ m.id }}" style="display:inline"
+                onsubmit="return confirm('删除这条寄语？')">
+            <button class="btn-small danger" type="submit">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="hint">还没有人写寄语。</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

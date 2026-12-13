@@ -1,0 +1,145 @@
+{# GUIDE_V1：新手教程。
+   用法一：index.html 里 {% if show_guide_first %}{% include 'guide.html' %}{% endif %}（首次登录自动弹）
+   用法二：/guide?force=1 独立全页重看（协议页按钮进入）
+   变量：inline=True 表示嵌入首页（覆盖层）；force=True 表示主动重看。 #}
+{% set _inline = inline|default(False) %}
+{% if not _inline %}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🎓 新手教程 · 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+{% endif %}
+<style>
+.gd-mask{position:fixed;inset:0;background:rgba(12,22,40,.62);z-index:99990;display:flex;align-items:center;justify-content:center;padding:18px}
+.gd-box{max-width:660px;width:100%;max-height:88vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:24px 26px}
+.gd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.gd-top h1{font-size:21px;margin:0;color:#1a4fa0}
+.gd-step{color:#8899aa;font-size:13px}
+.gd-emoji{font-size:44px;line-height:1;text-align:center;margin:6px 0 10px}
+.gd-h{font-size:19px;font-weight:700;margin:0 0 10px;color:#233}
+.gd-body{font-size:15px;line-height:1.85;color:#3a4a5a}
+.gd-body b{color:#1a4fa0}
+.gd-body ul{margin:8px 0;padding-left:22px}
+.gd-body li{margin:5px 0}
+.gd-body code{background:#eef2f7;padding:1px 6px;border-radius:4px;font-size:13px}
+.gd-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.gd-links a{display:inline-block;padding:7px 13px;background:#eaf2ff;color:#1a4fa0;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600}
+.gd-links a:hover{background:#d9e8ff}
+.gd-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:20px;border-top:1px solid #edf1f5;padding-top:14px}
+.gd-dots{display:flex;gap:6px;flex-wrap:wrap}
+.gd-dot{width:9px;height:9px;border-radius:50%;background:#d6dde6;cursor:pointer}
+.gd-dot.on{background:#1a4fa0;width:22px;border-radius:5px}
+.gd-btns{display:flex;gap:8px}
+.gd-skip{background:#fff;color:#889;border:1px solid #d6dde6}
+.gd-card{background:#f7f9fc;border-left:4px solid #1a4fa0;padding:10px 14px;border-radius:6px;margin:10px 0}
+.gd-warn{background:#fff8e6;border-left-color:#f0a020}
+@media(max-width:600px){.gd-box{padding:18px}.gd-emoji{font-size:36px}}
+</style>
+{% if not _inline %}
+</head><body>
+{% endif %}
+
+<div class="gd-mask" id="gdMask">
+  <div class="gd-box">
+    <div class="gd-top"><h1>🎓 新手教程</h1><span class="gd-step" id="gdStep"></span>
+      {% if not _inline %}<a href="/index" class="btn-small">关闭</a>{% endif %}</div>
+    <div class="gd-emoji" id="gdEmoji"></div>
+    <div class="gd-h" id="gdTitle"></div>
+    <div class="gd-body" id="gdBody"></div>
+    <div class="gd-links" id="gdLinks"></div>
+    <div class="gd-foot">
+      <div class="gd-dots" id="gdDots"></div>
+      <div class="gd-btns">
+        <button class="btn-small gd-skip" id="gdSkip" type="button">跳过</button>
+        <button class="btn-small" id="gdPrev" type="button">← 上一步</button>
+        <button class="btn-small primary" id="gdNext" type="button">下一步 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // 教程步骤：title / emoji / body(HTML) / links[{text,href}]
+  var STEPS = [
+    {emoji:'👋', title:'欢迎来到班级刷题平台',
+     body:'这里是你和同学<b>练习、参加比赛、共享资料</b>的地方。所有账号由管理员开通，数据只用于教学。<br>这个教程会用几分钟带你走一遍最常用的功能，<b>每一步都有直达按钮</b>，可以边看边点。',
+     links:[{text:'我的主页',href:'/user/{{ current_user.id }}'}]},
+
+    {emoji:'🧭', title:'导航栏：所有功能从这里进',
+     body:'登录后顶部一整排就是<b>导航栏</b>，当前所在页面会高亮。从左到右：<br><ul><li><b>主页</b>：资料卡片与总览；<b>题库 / 题单</b>：练题与专题练习；<b>比赛</b>：限时竞赛。</li><li><b>📝 试卷 / 📚 校本资源</b>：整套练习；<b>❌ 错题本</b>：收藏的错题；<b>👥 团队</b>：加入或创建团队、查看团队内部内容。</li><li><b>讨论区</b>：发帖交流；<b>🧰 更多功能</b>：出题、上传队列、HTML 作品、专栏、反馈、管理入口都在这里。</li><li><b>🎨 装扮</b>：主题商店；<b>我的主页</b>：个人数据与记录；<b>退出</b>：登出。</li></ul><div class="gd-card">导航栏最右边还有<b>归属切换器</b>（🌐 公共区 / 👥 团队下拉），用来切换「你现在看哪个范围」——<b>「切换归属」那一节会详细讲</b>。</div>',
+     links:[{text:'团队',href:'/teams'},{text:'更多功能',href:'/more'},{text:'我的主页',href:'/user/{{ current_user.id }}'}]},
+
+    {emoji:'📚', title:'做题：从题库开始练',
+     body:'顶部导航点<b>「题库」</b>进入题目列表，可按科目筛选。<br><ul><li>点开一道题，在页面上作答后提交；选择题/填空题/解答题（关键串、给分点）会<b>自动判分</b>。</li><li>主观题交卷后进入<b>「看解析自判」</b>页：对照解析和评分标准自己给分，全部判完才出总分。</li><li>做错的题可以收藏进<b>错题本</b>，之后反复重做。</li><li>用<b>「题单」</b>可以把一组题按顺序刷，适合专题练习。</li></ul><div class="gd-card">做题时页面会自动保存草稿，刷新或下次进来能接着做。</div>',
+     links:[{text:'去题库',href:'/questions'},{text:'我的题单',href:'/sets'},{text:'错题本',href:'/wrong_book'}]},
+
+    {emoji:'✍️', title:'出题：上传你的题目',
+     body:'顶部<b>「更多功能」→「出题」</b>，或校本资源页里创建试卷。<br><ul><li>单题上传：填写题干、选项、答案、解析，选择题写答案字母（如 <code>B</code> 或 <code>ABD</code>），填空题多个等价答案用 <code>;</code> 分隔。</li><li>批量导入：按 <code>类型::题名::题干::答案::分值</code> 格式一次导入很多题（<code>C</code> 选择 / <code>F</code> 填空 / <code>J</code> 关键串 / <code>S</code> 主观）。</li><li>支持给题目配图，也能把一道阅读题拆成<b>多个小问</b>，每问独立选项、独立判分；主观小问交卷后逐个自判。</li><li>普通用户上传的题需要管理员审核后才进公共题库（副管理员免审核）。</li></ul>',
+     links:[{text:'上传题目',href:'/upload_question'},{text:'批量导入',href:'/batch_import'},{text:'校本资源',href:'/res'}]},
+
+    {emoji:'📝', title:'刷卷：整套练习与草稿',
+     body:'顶部<b>「试卷」</b>和<b>「校本资源」</b>都能整套练习。<br><ul><li>可以<b>勾选只做其中几题</b>，交卷只判所选题；也可以一键全做。</li><li>客观题自动判分，主观题（含小问）交卷后统一自判给分。</li><li>作答会<b>自动保存草稿</b>，中途离开再回来继续；交卷后草稿自动清除。</li><li>刷卷得分按<b>得分率</b>计入估值，且永久保留、不衰减。</li></ul>',
+     links:[{text:'试卷',href:'/papers'},{text:'校本资源',href:'/res'}]},
+
+    {emoji:'📈', title:'估值：你的学习积分怎么算',
+     body:'估值反映的是练习贡献，<b>不是考试分数</b>。总公式：<br><div class="gd-card">估值 = 基础分 + 刷题分 + 比赛分 + 刷卷分 + 贡献分</div><ul><li><b>刷题分</b>：同一道题只有<b>首次完全做对</b>才加分，之后再对不再加；错误越多效率系数越低。计入时还要除以一个系数，所以涨得比较慢。</li><li><b>比赛分、贡献分</b>：会随着时间衰减；<b>刷题分、刷卷分</b>永久保留。</li><li><b>刷卷分</b>：按得分率乘系数计入。</li></ul>想看精确规则和当前分数，点开估值排行页的「估值计算规则」。',
+     links:[{text:'估值排行',href:'/rank'},{text:'详细计算规则',href:'/rating_help'}]},
+
+    {emoji:'🏆', title:'比赛：按时参加，认真作答',
+     body:'顶部<b>「比赛」</b>查看所有比赛。<br><ul><li>点开比赛看时间和规则，开赛后进入<b>「开始答题」</b>，用文字或图片作答后提交。</li><li><b>比赛主观题不自判</b>：交卷后由比赛创建者指定的<b>判题者人工评分</b>，参赛者不能自己给自己打分；客观题则自动判分。</li><li>比赛作答会自动保存草稿；限时到了没交卷会按草稿自动交卷。</li><li>比赛得分会<b>计入估值</b>，但会随时间衰减；作弊会被记录。</li></ul><div class="gd-warn gd-card">注意比赛时间，错过开赛时间就无法参加了。</div>',
+     links:[{text:'去看比赛',href:'/contests'}]},
+
+    {emoji:'📂', title:'资料：上传、预览与下载',
+     body:'首页下方是<b>资料卡片区</b>，也可以从<b>更多功能→上传队列</b>上传多个文件。<br><ul><li>每张卡片显示<b>分类、标签、大小、上传者</b>，操作有<b>预览 / 下载 / 举报</b>；发布者还能点「分类/标签」编辑资料信息。</li><li>图片、PDF、音视频、Office 文档都支持在线预览；大文件建议先预览再决定是否下载。</li><li>上传速度由管理员统一配置，个人无法调整；多个文件会排队上传，大文件分片传输、断线可续传。</li><li>团队资料只有团队成员可见，归属团队在上传时选择。</li></ul>',
+     links:[{text:'回首页看资料',href:'/index'},{text:'上传队列',href:'/upload_queue'}]},
+
+    {emoji:'🔄', title:'切换归属：导航栏切换器与改归属',
+     body:'「切换归属」有<b>两种操作</b>，作用完全不同：<br><div class="gd-card"><b>① 导航栏的归属切换器（顶部最右边的下拉）</b>：决定<b>当前页面显示哪个范围</b>的资料、题目、讨论——选「🌐 公共区」看全校共享内容，选「👥 某个团队」只看该团队内部内容。<br><ul><li>在导航栏右侧下拉里直接选，<b>不换页面、立即生效</b>，当前页内容随之切换。</li><li>勾选旁边的<b>「设为进入默认」</b>，以后每次登录都直接进这个范围（带 ⭐ 标记）。</li><li>只能切到你加入的团队；<b>临时成员固定在所属团队，不能切换</b>。</li><li>它<b>只改变你看到的范围，不移动任何内容</b>。</li></ul></div><div class="gd-warn gd-card"><b>② 内容的「↔️ 改归属」（详情页里）</b>：这个才会真正<b>移动内容</b>。你发布的资料、题目、试卷、题单、文章、HTML 作品都能改：在<b>详情页点「↔️ 改归属」</b>，选「🌐 公共区」或「👥 某个团队」，确定即移动。<ul><li><b>只有作者本人或管理员</b>能改；临时成员不能改，普通用户只能移入自己加入的团队。</li><li>移到团队后<b>仅该团队成员可见</b>；移回公共区<b>需要重新审核</b>。</li><li>首页资料列表还能<b>勾选多条资料批量改归属</b>。</li><li>试卷、题单里若含其他团队的题目，要先把那些题单独改归属，否则会被拦下（避免绕过题目的可见性）。</li></ul></div><div class="gd-card">简单记：<b>导航栏下拉 = 换视角看</b>，<b>详情页改归属 = 把内容搬过去</b>。想让全班都看见就放公共区，只想小范围共享就移到团队。</div>',
+     links:[{text:'回首页看资料',href:'/index'},{text:'去题库',href:'/questions'},{text:'校本资源',href:'/res'}]},
+
+    {emoji:'🧰', title:'更多功能：按需探索',
+     body:'顶部<b>「更多功能」</b>里还有这些常用入口：<br><ul><li><b>HTML 作品 / 专栏</b>：发布网页小作品或写专题文章，作品可开放到平台供同学使用。</li><li><b>讨论区</b>：发帖、回复；发布者可设置是否允许别人复制文章 Markdown。</li><li><b>问题反馈</b>：遇到问题带截图提交，管理员会处理。</li><li><b>装扮 / 主题</b>：用学币兑换限定主题；<b>我的主页</b>看自己的数据与记录。</li><li>管理员还能看到审核、用户管理、安全中心、远程更新等入口（按权限显示）。</li></ul>',
+     links:[{text:'更多功能',href:'/more'},{text:'讨论区',href:'/forum'},{text:'问题反馈',href:'/feedback'},{text:'装扮',href:'/theme'}]},
+
+    {emoji:'✅', title:'准备好了！',
+     body:'你现在已经知道<b>导航栏各项</b>怎么用，以及怎么<b>做题、出题、刷卷、算估值、参加比赛、用资料、切换归属</b>了。<br>有疑问随时到<b>服务协议页点「🎓 再看新手教程」</b>回来复习；遇到问题用「问题反馈」告诉我。<br><b>祝学习顺利！</b>',
+     links:[{text:'开始使用',href:'/index'},{text:'服务协议',href:'/terms'}]}
+  ];
+
+  var i=0, box=document.getElementById('gdMask');
+  if(!box) return;
+  var $id=function(x){return document.getElementById(x);};
+  function render(){
+    var s=STEPS[i];
+    $id('gdStep').textContent='第 '+(i+1)+' / '+STEPS.length+' 步';
+    $id('gdEmoji').textContent=s.emoji;
+    $id('gdTitle').textContent=s.title;
+    $id('gdBody').innerHTML=s.body;
+    var lk=$id('gdLinks'); lk.innerHTML='';
+    (s.links||[]).forEach(function(l){
+      var a=document.createElement('a'); a.href=l.href; a.textContent=l.text+' →'; lk.appendChild(a);
+    });
+    var d=$id('gdDots'); d.innerHTML='';
+    STEPS.forEach(function(_,k){
+      var el=document.createElement('span'); el.className='gd-dot'+(k===i?' on':'');
+      el.onclick=function(){i=k;render();}; d.appendChild(el);
+    });
+    $id('gdPrev').disabled=(i===0);
+    $id('gdNext').textContent=(i===STEPS.length-1)?'完成 ✓':'下一步 →';
+  }
+  function close(){
+    if(box.parentNode) box.parentNode.removeChild(box);
+    // 标记已看：重看场景也标记（幂等）
+    try{ fetch('/guide/done',{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}}); }catch(e){}
+  }
+  $id('gdNext').onclick=function(){ if(i>=STEPS.length-1){close();return;} i++;render(); };
+  $id('gdPrev').onclick=function(){ if(i>0){i--;render();} };
+  $id('gdSkip').onclick=close;
+  box.addEventListener('click',function(e){ if(e.target===box) close(); });
+  render();
+})();
+</script>
+{% if not _inline %}
+</body></html>
+{% endif %}

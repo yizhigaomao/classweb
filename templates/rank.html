@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>估值排行</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>🏆 估值排行</h1>
+        <a href="/rating_help" class="btn-small">❓ 估值怎么算</a>
+    </div>
+
+    <p class="hint">
+        排名依据综合估值：<b>基础分 {{ base_rating }}</b> + 刷题得分 + 比赛得分 + 贡献得分。
+        同一题重复提交<b>不会</b>重复加分。<b>比赛分与贡献分会每日衰减</b>（最低可到 0），
+        刷题分永久保留——需持续参与才能维持高估值。
+    </p>
+
+    <table class="q-table">
+        <tr>
+            <th class="c-rank">#</th>
+            <th>用户</th>
+            <th class="c-rating">估值</th>
+            <th>构成</th>
+            <th class="c-num">AC题</th>
+            <th class="c-num">比赛</th>
+            <th class="c-num">贡献</th>
+        </tr>
+        {% for r in ranks %}
+        <tr class="{% if r.uid == current_user.id %}me-row{% endif %}{% if r.banned %} banned-row{% endif %}">
+            <td class="c-rank">
+                {% if r.rank == 1 %}🥇{% elif r.rank == 2 %}🥈{% elif r.rank == 3 %}🥉{% else %}{{ r.rank }}{% endif %}
+            </td>
+            <td>
+                <a href="/user/{{ r.uid }}">{{ r.display_name }}</a>
+                {% if r.banned %}<span class="tag pending">已封禁</span>{% endif %}
+            </td>
+            <td class="c-rating">
+                <span class="rating-num {% if r.rating >= 1500 %}r-high{% elif r.rating >= 1200 %}r-mid{% elif r.rating > base_rating %}r-low{% else %}r-base{% endif %}">
+                    {{ r.rating }}
+                </span>
+            </td>
+            <td class="c-break">
+                <span class="bd-item">刷题 <b>+{{ r.practice }}</b></span>
+                <span class="bd-item">比赛 <b>+{{ r.contest }}</b></span>
+                <span class="bd-item">刷卷 <b>+{{ r.paper }}</b></span>
+                <span class="bd-item">贡献 <b>+{{ r.contrib }}</b></span>
+                <span class="bd-item dim">提交 {{ r.submits }}</span>
+            </td>
+            <td class="c-num">{{ r.ac }}</td>
+            <td class="c-num">{{ r.ct_cnt }}</td>
+            <td class="c-num">
+                <span class="cb-val">{{ r.contrib }}</span>
+                {% if r.contrib_raw and r.contrib_raw != r.contrib %}
+                <span class="cb-raw" title="原始 {{ r.contrib_raw }}，因每日衰减降至现値">↓</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="empty">暂无数据</td></tr>
+        {% endfor %}
+    </table>
+
+    <p class="hint" style="margin-top:14px">
+        估值说明：刷题分按题目难度与首次通过表现计算；比赛分按参赛场次、名次与得分率计算。
+        详见 <a href="/rating_help">估值规则</a>。
+    </p>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

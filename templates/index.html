@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>首页</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style>
+.speed-opt{margin:8px 0 12px;padding:8px 10px;background:#f7f8fa;border-radius:6px;display:flex;
+    align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.speed-chk{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.speed-input-wrap{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.speed-input-wrap input{width:70px;padding:3px 6px}
+.speed-opt .hint{color:#888;font-size:12px;margin:0}
+/* MAT_SEARCH_V1：资料搜索栏 */
+.mat-search{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px}
+.mat-search input[type=text]{flex:1;min-width:140px;padding:6px 9px;border:1px solid #ccd6e0;border-radius:6px;font-size:13px}
+.mat-search .btn-small{white-space:nowrap}
+.mat-search-tip{color:#8899aa;font-size:12px;margin:2px 0 8px}
+/* MAT_CARD_V1：资料卡片 */
+.mat-grid{list-style:none;padding:0;margin:12px 0 0;display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.mat-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #e2e8f0;
+    border-radius:10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.04);transition:.15s}
+.mat-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.09);border-color:#b9cfe8}
+.mat-card .mc-top{display:flex;align-items:flex-start;gap:8px}
+.mat-card .mc-title{flex:1;min-width:0;font-weight:600;font-size:14px;word-break:break-all;
+    color:#234;text-decoration:none;line-height:1.4}
+.mat-card .mc-title:hover{color:#2b6cb0}
+.mat-card .mc-size{color:#8899aa;font-size:12px;white-space:nowrap}
+.mat-card .mc-tags{display:flex;flex-wrap:wrap;gap:5px}
+.mat-card .mc-tags .tag{padding:2px 8px;font-size:11px;border-radius:10px;background:#eef4ff;color:#2b5cc4}
+.mat-card .mc-meta{color:#8899aa;font-size:12px;line-height:1.5}
+.mat-card .mc-ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:8px;
+    border-top:1px dashed #edf1f5}
+.mat-card .mc-ops .btn-small{font-size:12px;padding:4px 9px}
+.mc-edit{padding:8px;border:1px solid #dbe6f2;border-radius:8px;background:#f8fafc;font-size:13px}
+.mc-edit input{flex:1;min-width:90px;padding:4px 7px;border:1px solid #ccd6e0;border-radius:5px;font-size:13px}
+.mc-edit-row{display:flex;align-items:center;gap:6px;margin:5px 0;flex-wrap:wrap}
+.mc-edit-row label{min-width:44px;color:#556}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="stat-row">
+        <a href="/questions" class="stat-box"><b>{{ total_q }}</b><span>题库总量</span></a>
+        <a href="/user/{{ current_user.id }}" class="stat-box"><b>{{ my_ac }}</b><span>我已通过</span></a>
+        <div class="stat-box"><b>{{ my_times }}</b><span>总提交</span></div>
+        <div class="stat-box"><b>{{ acc }}%</b><span>正确率</span></div>
+    </div>
+
+    {# ---- 团队切换：选择查看自己已加入的团队，直接进入团队主页 ---- #}
+    <div class="section card">
+        <h2>👥 我的团队</h2>
+        {% if my_teams %}
+        <p class="hint">点击团队名即可进入该团队主页（内部资料/题目/测试/题单/讨论/作品都在里面）。</p>
+        <div class="set-ops" style="margin:10px 0">
+            {% for t in my_teams %}<a href="/team/{{ t.id }}" class="btn primary">👥 {{ t.name }}</a>{% endfor %}
+            <a href="/teams" class="btn-small">全部团队 / 创建</a>
+        </div>
+        {% else %}
+        <p class="hint">你还没有加入任何团队。加入后可查看团队内部资料、题目、测试与讨论。</p>
+        <div class="set-ops" style="margin:10px 0">
+            <a href="/teams" class="btn primary">👥 去加入 / 创建团队</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="quick-links">
+        <a href="/questions" class="btn primary">📋 题库列表</a>
+        <a href="/user/{{ current_user.id }}" class="btn">👤 我的主页</a>
+        <a href="/rank" class="btn">🏆 排行榜</a>
+        {% if current_user.is_admin %}
+            <a href="/admin" class="btn warn">🛡️ 题目审核{% if pending %}({{ pending }}){% endif %}</a>
+            <a href="/admin_users" class="btn warn">👥 用户管理</a>
+        {% endif %}
+    </div>
+
+    <div class="section card">
+        <h2>📝 开始刷题</h2>
+        <p class="hint">刷题按题单进行。官方题单由管理员整理，自定义题单任何人都能创建。</p>
+        <div class="set-ops" style="margin:12px 0">
+            <a href="/sets" class="btn primary">📚 进入题单</a>
+            <a href="/sets/new" class="btn">➕ 创建题单</a>
+            <a href="/questions" class="btn-small">📋 全部题库</a>
+        </div>
+        {% if subjects %}
+        <p class="hint">题库现有科目：
+            {% for s in subjects %}<span class="tag subject">{{ s.subject }}（{{ s.c }}）</span>{% endfor %}
+        </p>
+        {% endif %}
+    </div>
+
+    {% include '_upload_block.html' %}
+
+        {% set bo_kind = 'material' %}{% include '_batch_owner.html' %}
+
+        <div class="mat-search">
+            <form method="GET" action="/index" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1">
+                <input type="text" name="mat_q" value="{{ mat_q }}" placeholder="搜索文件名 / 分类 / 标签" maxlength="80">
+                <input type="text" name="mat_tag" value="{{ mat_tag }}" placeholder="标签，如 数学" maxlength="40" style="max-width:130px">
+                <button type="submit" class="btn-small primary">🔍 搜索</button>
+                {% if mat_q or mat_tag %}<a href="/index" class="btn-small">清除</a>{% endif %}
+            </form>
+        </div>
+        <p class="mat-search-tip">
+            {% if mat_q or mat_tag %}
+                找到 {{ mat_total }} 条{% if mat_total %}，第 {{ mat_page }} / {{ mat_pages }} 页{% endif %}。
+            {% elif mat_total %}
+                共 {{ mat_total }} 条资料，当前第 {{ mat_page }} / {{ mat_pages }} 页。
+            {% endif %}
+        </p>
+
+        <ul class="mat-grid">
+            {% for m in materials %}
+            <li class="mat-card" id="matcard{{ m.id }}">
+                <div class="mc-top">
+                    {% if not ctx_locked %}<input type="checkbox" class="bochk" value="{{ m.id }}" title="批量归属">{% endif %}
+                    <a class="mc-title" href="/download/{{ m.id }}" title="{{ m.orig_name or m.filename }}">{{ m.orig_name or m.filename }}</a>
+                    <span class="mc-size">{{ fmt_size(m.size) }}</span>
+                </div>
+                <div class="mc-tags">
+                    <span class="tag subject">{{ m.subject }}</span>
+                    {% for tg in tag_list(m.tags) %}<span class="tag">#{{ tg }}</span>{% endfor %}
+                </div>
+                <div class="mc-meta">📤 {{ m.uploader }} · {{ m.time }}</div>
+                <div class="mc-ops">
+                    <a href="/download/{{ m.id }}" class="btn-small primary">⬇ 下载资料</a>
+                    {% set _pk = preview_kind(m.orig_name or m.filename) %}
+                    {% if _pk and _pk != 'office' %}<a class="btn-small" href="/preview/{{ m.id }}" target="_blank"
+                        rel="noopener" title="在线预览（按需加载，看到哪里才取哪里）">👁 预览</a>{% endif %}
+                    {% if m.uploader_id != current_user.id %}
+                        {% if reported.get(m.id) %}
+                            <span class="tag pending">已举报</span>
+                        {% else %}
+                            <button type="button" class="btn-small warn"
+                                    onclick="showReport({{ m.id }}, '{{ m.filename }}')">举报</button>
+                        {% endif %}
+                    {% endif %}
+                    {% if m.uploader_id == current_user.id or current_user.is_admin %}
+                        <button type="button" class="btn-small" onclick="toggleMeta({{ m.id }})">✏ 分类/标签</button>
+                        <a href="/material/{{ m.id }}/delete" class="btn-small reject"
+                           onclick="return confirm('确定删除该资料？')">删除</a>
+                    {% endif %}
+                </div>
+                {% if m.uploader_id == current_user.id or current_user.is_admin %}
+                <form class="mc-edit" id="metaform{{ m.id }}" method="POST"
+                      action="/material/{{ m.id }}/meta" style="display:none">
+                    <div class="mc-edit-row"><label>分类</label>
+                        <input name="subject" value="{{ m.subject }}" maxlength="40" placeholder="如：数学"></div>
+                    <div class="mc-edit-row"><label>标签</label>
+                        <input name="tags" value="{{ (m.tags or ',通用,')[1:-1] if m.tags else '通用' }}"
+                               placeholder="逗号分隔，最多8个"></div>
+                    <div class="mc-edit-row"><button type="submit" class="btn-small primary">保存</button>
+                        <button type="button" class="btn-small" onclick="toggleMeta({{ m.id }})">取消</button></div>
+                </form>
+                {% endif %}
+                {% set owner_kind = 'material' %}{% set owner_id = m.id %}{% set owner_team = m.team_id or 0 %}
+                {% set owner_can = (m.uploader_id == current_user.id) or current_user.is_admin %}
+                {% include '_owner_ops.html' %}
+            </li>
+            {% else %}
+            <li class="empty">{% if mat_q or mat_tag %}没有找到匹配的资料{% else %}还没有人分享资料{% endif %}</li>
+            {% endfor %}
+        </ul>
+
+        {% if mat_pages > 1 %}
+        <div class="pager">
+            {% if mat_page > 1 %}
+            <a class="btn-small" href="/index?mat_page=1{% if mat_q %}&mat_q={{ mat_q|urlencode }}{% endif %}{% if mat_tag %}&mat_tag={{ mat_tag|urlencode }}{% endif %}">« 首页</a>
+            <a class="btn-small" href="/index?mat_page={{ mat_page - 1 }}{% if mat_q %}&mat_q={{ mat_q|urlencode }}{% endif %}{% if mat_tag %}&mat_tag={{ mat_tag|urlencode }}{% endif %}">‹ 上一页</a>
+            {% endif %}
+            <span>第 {{ mat_page }} / {{ mat_pages }} 页（共 {{ mat_total }} 条）</span>
+            {% if mat_page < mat_pages %}
+            <a class="btn-small" href="/index?mat_page={{ mat_page + 1 }}{% if mat_q %}&mat_q={{ mat_q|urlencode }}{% endif %}{% if mat_tag %}&mat_tag={{ mat_tag|urlencode }}{% endif %}">下一页 ›</a>
+            <a class="btn-small" href="/index?mat_page={{ mat_pages }}{% if mat_q %}&mat_q={{ mat_q|urlencode }}{% endif %}{% if mat_tag %}&mat_tag={{ mat_tag|urlencode }}{% endif %}">末页 »</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 举报弹窗 -->
+    <div id="reportMask" class="mask" style="display:none" onclick="hideReport()">
+        <div class="mask-box" onclick="event.stopPropagation()">
+            <h3>举报资料</h3>
+            <p class="hint" id="reportFile"></p>
+            <form method="POST" id="reportForm">
+                <textarea name="reason" rows="3" placeholder="请说明举报原因，如：内容不当/文件损坏/涉及隐私" required></textarea>
+                <div class="mask-ops">
+                    <button type="button" onclick="hideReport()">取消</button>
+                    <button type="submit" class="primary">提交举报</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+
+    function showReport(id, name){
+        document.getElementById('reportForm').action = '/material/' + id + '/report';
+        document.getElementById('reportFile').textContent = '资料：' + name;
+        document.getElementById('reportMask').style.display = 'flex';
+    }
+    function hideReport(){ document.getElementById('reportMask').style.display = 'none'; }
+    function toggleMeta(id){
+        var f=document.getElementById('metaform'+id);
+        if(f) f.style.display = (f.style.display==='none') ? 'block' : 'none';
+    }
+    </script>
+</div>
+{# UPDATE_NOTICE_V1: 公告弹窗统一由 _navbar.html 全站注入，避免重复 #}
+{# GUIDE_V1: 首次登录自动弹新手教程（看完/跳过后写入 users.guide_seen，不再自动弹） #}
+{% if show_guide_first %}{% include 'guide.html' with context %}{% endif %}
+{% include '_mathjax.html' %}
+<script src="/static/batch_owner.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

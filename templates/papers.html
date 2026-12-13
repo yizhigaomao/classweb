@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>试卷 - 班级刷题平台</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>📝 试卷</h1>
+        {% if can_pub %}<a href="/paper/new" class="btn-small primary">+ 新建试卷</a>{% endif %}
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <p class="hint">试卷与比赛的区别：<b>无反作弊监控</b>，<b>主观题由作答者自判</b>，交卷后出分数 + 详细报告 + 错题。</p>
+    {% for p in papers %}
+    <div class="card section">
+        <h3><a href="/paper/{{ p.id }}">{{ p.title }}</a></h3>
+        <p class="hint">
+            出题：{{ p.owner_name }} ｜ 共 {{ p.pcount }} 题 ｜ 满分 {{ p.total_score }}
+            {% if p.duration %}｜ 限时 {{ p.duration }} 分钟{% endif %}
+            {% if p.password %}｜ 🔒 需密码{% endif %}
+        </p>
+        {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+        <div class="ops">
+            {% if p.done %}
+                <a class="btn-small" href="/paper/{{ p.id }}/report">📊 查看报告</a>
+            {% else %}
+                <a class="btn-small primary" href="/paper/{{ p.id }}">开始作答</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">暂无试卷</p></div>
+    {% endfor %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

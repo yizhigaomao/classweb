@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>我的提交 · 编程题</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.ms-v{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:700;font-size:12px}
+.ms-AC{background:#e6f7e9;color:#1a7f37}.ms-WA{background:#fde8e8;color:#b42318}
+.ms-TLE{background:#fff3e0;color:#b26a00}.ms-MLE{background:#f3e8ff;color:#7a3ec8}
+.ms-CE{background:#fde8e8;color:#b42318}.ms-RE{background:#fff1e6;color:#c2410c}
+.ms-SE{background:#e8eefc;color:#2548a8}
+.ms-PENDING,.ms-queued,.ms-judging{background:#eef2ff;color:#3a5ccc}
+.ms-card{border:1px solid #e2e8f2;border-radius:10px;padding:14px;margin:12px 0;background:#fff}
+.ms-code{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;line-height:1.5;max-height:280px;white-space:pre-wrap;word-break:break-all}
+.ms-pt{font-size:12px;padding:4px 8px;border-radius:5px;display:inline-block;margin:3px 4px 3px 0;background:#f5f7fb}
+.ms-hint{color:#667;font-size:12px}
+.ms-retry-btn{font-size:11px;padding:1px 7px;margin-left:5px;border:1px solid #2548a8;color:#2548a8;background:#fff;border-radius:5px;cursor:pointer}
+.ms-retry-btn:hover{background:#e8eefc}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>💻 我的提交（编程题）</h1>
+        <div><a href="/more" class="btn-small">← 更多功能</a></div>
+    </div>
+    <p class="ms-hint">
+        每用户最多同时判题 <b>{{ max_concurrent }}</b> 道；提交记录保留 <b>{{ keep_days }}</b> 天，到期自动清理。
+        状态：AC 通过 / WA 答案错误 / TLE 超时 / MLE 内存超限 / CE 编译错误 / RE 运行错误 / SE 判题系统故障（已自动重试 5 次仍失败，非代码问题，可在测试点旁单独重试）。
+        全部测试点通过才标记 AC，按测试点等分计分。为防止骗分，不展示代码输出与标准输出。
+    </p>
+
+    {% for s in subs %}
+    <div class="ms-card">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <div>
+                <b>#{{ s.id }} · {{ s.qtitle or ('题目#' ~ s.question_id) }}</b>
+                <span class="ms-hint">{{ s.subject or '' }} ｜ {{ s.created_at }}</span>
+            </div>
+            <div>
+                {% if s.status == 'done' %}
+                    <span class="ms-v ms-{{ s.verdict }}">{{ s.verdict }}</span>
+                    <b style="margin-left:8px">{{ s.score }} / {{ s.full_score }}</b>
+                    <form method="POST" action="/submission/{{ s.id }}/retry" style="display:inline;margin-left:8px">
+                        <button type="submit" class="btn-small" title="重新判题">🔄 重试</button>
+                    </form>
+                {% else %}
+                    <span class="ms-v ms-{{ s.status }}">{{ s.status }}</span>
+                    <span class="ms-hint">判题中…</span>
+                {% endif %}
+            </div>
+        </div>
+        {% if s.status == 'done' and s.verdict == 'CE' and s.compiler_msg %}
+        <details style="margin-top:8px"><summary class="ms-hint">编译错误信息</summary>
+            <pre class="ms-code">{{ s.compiler_msg }}</pre></details>
+        {% endif %}
+        {% if s.status == 'done' and s.verdict == 'SE' and s.compiler_msg %}
+        <details style="margin-top:8px"><summary class="ms-hint">判题系统提示（非代码问题，可点重试）</summary>
+            <pre class="ms-code">{{ s.compiler_msg }}</pre></details>
+        {% endif %}
+        {% if s.points %}
+        <div style="margin-top:8px">
+            {% for p in s.points %}
+            <span class="ms-pt">测试点 {{ p.point }}:
+                <span class="ms-v ms-{{ p.verdict }}">{{ p.verdict }}</span>
+                {% if s.status == 'done' and p.verdict == 'SE' %}
+                <form method="POST" action="/submission/{{ s.id }}/retry_points" style="display:inline;margin:0">
+                    <input type="hidden" name="points" value="{{ p.point }}">
+                    <button type="submit" class="ms-retry-btn" title="仅重试此测试点">重试此点</button>
+                </form>
+                {% endif %}
+            </span>
+            {% endfor %}
+            {% if s.status == 'done' and s.se_points %}
+            <form method="POST" action="/submission/{{ s.id }}/retry_points" style="display:inline;margin-left:6px">
+                <input type="hidden" name="points" value="{{ s.se_points|join(',') }}">
+                <button type="submit" class="ms-retry-btn" title="重试全部 SE 测试点">重试全部 SE（{{ s.se_points|length }}）</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+        <details style="margin-top:8px"><summary class="ms-hint">查看提交代码</summary>
+            <pre class="ms-code">{{ s.code }}</pre></details>
+    </div>
+    {% else %}
+    <p class="empty">还没有提交记录。到题库找一道编程题提交代码试试吧。</p>
+    {% endfor %}
+</div>
+<script src="/static/theme.js"></script>
+</body>
+</html>

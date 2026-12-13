@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>发内部帖 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>✍️ {{ t.name }} · 发内部帖</h1><a href="/team/{{ tid }}/forum" class="btn-small">← 讨论区</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+<div class="card section">
+<p class="hint">🔒 仅团队成员可见，支持 LaTeX 公式（如 $x^{2}$）。</p>
+<form method="POST">
+<p><b>标题</b><br><input name="title" class="answer-input" required></p>
+<p><b>正文</b><br><textarea name="content" rows="10" class="answer-input" required></textarea></p>
+<button class="btn primary">发布</button>
+</form>
+</div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body></html>

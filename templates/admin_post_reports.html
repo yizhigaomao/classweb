@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>文章举报处理</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>🚩 文章举报</h1>
+        {% if pending %}<span class="tag pending">{{ pending }} 条待处理</span>{% endif %}
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% for r in reports %}
+    <div class="card report-item {% if r.status %}done{% endif %}">
+        <div class="meta-row">
+            <b>{{ r.post_title or '（文章已删除）' }}</b>
+            {% if r.status %}<span class="tag ac">已处理</span>{% else %}<span class="tag pending">待处理</span>{% endif %}
+        </div>
+        <p class="meta-info">举报人：{{ r.reporter_name }} ｜ 时间：{{ r.created_at }}</p>
+        {% if r.pid %}<p class="meta-info"><a href="/post/{{ r.pid }}">查看文章 →</a></p>{% endif %}
+        <div class="answer-box">
+            <p><b>举报原因：</b></p>
+            <pre class="answer-text">{{ r.reason }}</pre>
+        </div>
+        {% if not r.status %}
+        <div class="ops">
+            <a href="/admin/post_report/{{ r.id }}/delete" class="btn-small reject"
+               onclick="return confirm('确定删除该文章？评论将一并删除')">🗑️ 删除文章</a>
+            <a href="/admin/post_report/{{ r.id }}/dismiss" class="btn-small">✅ 驳回举报</a>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty">暂无文章举报</p>
+    {% endfor %}
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

@@ -1,0 +1,57 @@
+{% macro subq_block(q, field='answer', saved='', show_stem=True) %}
+{% set _parts = parts_of(q) %}
+{% set _sv = (saved or '').split('||') %}
+<div class="subq-list" data-subq-field="{{ field }}">
+  {% for p in _parts %}
+  {% set pi = loop.index %}
+  <div class="subq-item">
+    {# 拆分错题的 content 已含「第N问」题干，重做页传 show_stem=False 避免重复显示 #}
+    {% if show_stem %}<div class="subq-stem"><span class="subq-no">({{ pi }})</span> {{ p.stem }}</div>{% endif %}
+    {% if p.type == 'choice' %}
+    {# SUBQ_OPT_V1：小问自带选项时用各自的 A/B/C/D；否则回退到题目级选项 #}
+    {% set _op = p.opts if p.opts else [q['option_a'], q['option_b'], q['option_c'], q['option_d']] %}
+    <div class="subq-opts">
+      {% for k in ['A','B','C','D'] %}
+      {% set v = _op[loop.index0] %}
+      {% if v %}<label><input type="radio" name="{{ field }}_p{{ pi }}" value="{{ k }}"{% if _sv[pi-1] == k %} checked{% endif %}> {{ k }}. {{ v }}</label>{% endif %}
+      {% endfor %}
+    </div>
+    {% elif p.type == 'subjective' %}
+    {# RES_SUBJ_PART_V1：主观小问写大段解答，交卷后统一自判给分 #}
+    <textarea class="subq-input" name="{{ field }}_p{{ pi }}" rows="3" style="width:100%" placeholder="第 {{ pi }} 问：写下你的解答（{{ p.score }} 分，交卷后自判）">{{ _sv[pi-1] if _sv|length >= pi else '' }}</textarea>
+    <p class="hint" style="font-size:12px;color:#8a6d00">✍️ 主观题：交卷后看解析自己判分</p>
+    {% else %}
+    <input class="subq-input" name="{{ field }}_p{{ pi }}" value="{{ _sv[pi-1] if _sv|length >= pi else '' }}" placeholder="第 {{ pi }} 问答案（{{ p.score }} 分）">
+    {% endif %}
+  </div>
+  {% endfor %}
+  <input type="hidden" name="{{ field }}" class="subq-merged" value="">
+  <p class="hint" style="font-size:12px;color:#8a94a6;margin:6px 0 0">共 {{ _parts|length }} 个小问，逐问填写后一次提交，按每问分值分别判分。</p>
+</div>
+{% endmacro %}
+
+{% macro subq_preview(q) %}
+{# 只读预览：出题者看题用，逐问列出选项与答案 #}
+{% set _parts = parts_of(q) %}
+{% if _parts %}
+<div class="subq-list">
+  {% for p in _parts %}
+  {% set pi = loop.index %}
+  <div class="subq-item">
+    <div class="subq-stem"><span class="subq-no">({{ pi }})</span> {{ p.stem }}
+      <span class="hint">（{{ p.score }} 分）</span></div>
+    {% if p.type == 'choice' %}
+    {% set _op = p.opts if p.opts else [q['option_a'], q['option_b'], q['option_c'], q['option_d']] %}
+    <div class="subq-opts">
+      {% for k in ['A','B','C','D'] %}
+      {% set v = _op[loop.index0] %}
+      {% if v %}<span class="subq-opt">{{ k }}. {{ v }}</span>{% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="hint">✅ {% if p.type == 'subjective' %}参考答案（自判）：{{ p.ans or '见解析' }}{% else %}答案：{{ p.ans or '见解析' }}{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>登录记录</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>🔍 登录记录 / IP 记录</h1></div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="stat-row">
+        <div class="stat-box"><span class="num">{{ total_login }}</span><span class="lbl">总记录</span></div>
+        <div class="stat-box warn"><span class="num">{{ fail_cnt }}</span><span class="lbl">失败次数</span></div>
+        <div class="stat-box ok"><span class="num">{{ today_cnt }}</span><span class="lbl">今日记录</span></div>
+    </div>
+
+    <div class="card section">
+        <h3>筛选</h3>
+        <form method="GET" class="filter-bar">
+            <select name="uid">
+                <option value="">全部用户</option>
+                {% for u in users %}<option value="{{ u.id }}" {% if uid|string == u.id|string %}selected{% endif %}>{{ u.nm }}</option>{% endfor %}
+            </select>
+            <input name="kw" placeholder="学号/姓名/IP" value="{{ kw }}">
+            <label class="chk"><input type="checkbox" name="fail" value="1" {% if only_fail=='1' %}checked{% endif %}> 只看失败</label>
+            <button>筛选</button>
+            <a href="/admin/logs" class="btn-small">重置</a>
+        </form>
+    </div>
+
+    <div class="card section">
+        <h3>最近活跃 IP（成功登录）</h3>
+        <table class="q-table small">
+            <tr><th>IP</th><th>类型</th><th>次数</th><th>涉及用户</th><th>最近时间</th></tr>
+            {% for t in top_ips %}
+            <tr>
+                <td class="mono">{{ t.ip }}</td>
+                <td><span class="tag {% if t.loc=='公网' %}timed{% elif t.loc=='局域网' %}practice{% else %}pending{% endif %}">{{ ip_location(t.ip) }}</span></td>
+                <td>{{ t.c }}</td>
+                <td>{{ t.ucnt }} 人</td>
+                <td>{{ t.last_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">暂无数据</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>各用户最近登录</h3>
+        <table class="q-table small">
+            <tr><th>用户</th><th>学号</th><th>最近 IP</th><th>类型</th><th>最近时间</th><th>总记录</th></tr>
+            {% for u in users %}
+            <tr>
+                <td><a href="/user/{{ u.id }}">{{ u.nm }}</a></td>
+                <td>{{ u.student_id }}</td>
+                <td class="mono">{{ u.last_login_ip or '-' }}</td>
+                <td><span class="tag">{% if u.last_login_ip %}{{ ip_location(u.last_login_ip) }}{% else %}-{% endif %}</span></td>
+                <td>{{ u.last_login_at or '-' }}</td>
+                <td>{{ u.log_cnt }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>详细日志（{{ total }} 条）</h3>
+        <table class="q-table small">
+            <tr>
+                <th>时间</th><th>用户</th><th>学号</th><th>IP</th><th>类型</th><th>设备</th><th>结果</th>
+            </tr>
+            {% for r in rows %}
+            <tr class="{% if not r.success %}fail-row{% endif %}">
+                <td class="mono">{{ r.created_at }}</td>
+                <td>{% if r.user_id %}<a href="/user/{{ r.user_id }}">{{ r.user_name or r.student_id }}</a>{% else %}-{% endif %}</td>
+                <td>{{ r.student_id }}</td>
+                <td class="mono">{{ r.ip }}</td>
+                <td><span class="tag {% if r.loc=='公网' %}timed{% elif r.loc=='局域网' %}practice{% else %}pending{% endif %}">{{ r.loc }}</span></td>
+                <td>{{ r.device }}</td>
+                <td>{% if r.success %}<span class="tag ac">成功</span>{% else %}<span class="tag pending">失败·{{ r.fail_reason }}</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">暂无记录</td></tr>
+            {% endfor %}
+        </table>
+
+        {% if total > per_page %}
+        <div class="pager">
+            {% if page > 1 %}<a href="/admin/logs?page={{ page-1 }}{% if uid %}&uid={{ uid }}{% endif %}{% if kw %}&kw={{ kw }}{% endif %}{% if only_fail=='1' %}&fail=1{% endif %}" class="btn-small">上一页</a>{% endif %}
+            <span>第 {{ page }} / {{ ((total + per_page - 1) // per_page) }} 页</span>
+            {% if page * per_page < total %}<a href="/admin/logs?page={{ page+1 }}{% if uid %}&uid={{ uid }}{% endif %}{% if kw %}&kw={{ kw }}{% endif %}{% if only_fail=='1' %}&fail=1{% endif %}" class="btn-small">下一页</a>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card section">
+        <h3>清理记录</h3>
+        <form method="POST" action="/admin/logs/clear" class="clear-form"
+              onsubmit="return confirm('确定清理？此操作不可撤销')">
+            <select name="days">
+                <option value="30">30 天前</option>
+                <option value="7">7 天前</option>
+                <option value="0">全部清空</option>
+            </select>
+            <button class="btn reject">清理</button>
+        </form>
+    </div>
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

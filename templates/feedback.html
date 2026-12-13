@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问题反馈</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.fb-tip{background:linear-gradient(135deg,#eef4ff,#f5f0ff);border:1px solid rgba(79,124,247,.18);
+  border-radius:10px;padding:12px 15px;margin-bottom:14px;color:#5a6480;font-size:13px;line-height:1.8}
+.fb-item{border:1px solid var(--ui-line,#e3e8f0);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.fb-item .meta{font-size:12px;color:#98a0b0;margin-bottom:6px}
+.fb-item .txt{font-size:13.5px;color:#2b3450;white-space:pre-wrap;line-height:1.7}
+.fb-item .shots{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.fb-item .shots img{max-width:160px;max-height:120px;border:1px solid #e3e8f0;border-radius:6px;cursor:pointer}
+.fb-pending{color:#a05a12;background:#fff1e2;border-radius:20px;padding:2px 8px;font-size:11.5px}
+.fb-done{color:#2b7a3d;background:#e8f7ed;border-radius:20px;padding:2px 8px;font-size:11.5px}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="wrap">
+<div class="header"><h1>💬 问题反馈</h1><a class="btn-small" href="/more">← 更多功能</a></div>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+
+<div class="fb-tip">
+  遇到问题？在这里描述一下，可以附带最多 {{ max_images }} 张截图（每张不超过 {{ max_each }}MB）。<br>
+  管理员每晚统一查看处理；已经解决的问题会被删除，不会重复骚扰。
+</div>
+
+<div class="card">
+<form method="POST" enctype="multipart/form-data">
+  <label class="field"><span>问题描述 <i>*</i></span>
+    <textarea name="content" rows="6" required placeholder="请写清楚：在哪个页面、做了什么操作、期望什么结果、实际发生了什么……"></textarea></label>
+  <label class="field"><span>附带截图（可选，最多 {{ max_images }} 张）</span>
+    <input type="file" name="images" accept="image/*" multiple></label>
+  <button type="submit">📮 提交反馈</button>
+</form>
+</div>
+
+{% if items %}
+<h2 style="font-size:16px;margin:20px 0 10px">我提交的反馈（{{ items|length }}）</h2>
+{% for it in items %}
+<div class="fb-item">
+  <div class="meta">{{ it.created_at }}
+    {% if it.status == 'pending' %}<span class="fb-pending">待处理</span>
+    {% else %}<span class="fb-done">已处理</span>{% endif %}</div>
+  <div class="txt">{{ it.content }}</div>
+  {% if it.images %}<div class="shots">{% for im in it.images %}<img src="{{ im }}" alt="截图" onclick="window.open(this.src)">{% endfor %}</div>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+</div>
+</body>
+</html>

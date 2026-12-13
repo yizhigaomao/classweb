@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>内部题目 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>📝 {{ t.name }} · 内部题目</h1><a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<p class="hint">只有团队成员可见可刷。</p>
+<div class="ops">
+<a class="btn-small primary" href="/upload_question?team={{ tid }}">✏️ 出一道团队内部题</a>
+<a class="btn-small" href="/batch_import?team={{ tid }}">📦 批量导入</a>
+</div>
+</div>
+
+{% for q in rows %}
+<div class="card section">
+<b>{{ q.title }}</b>
+<span class="tag qtype-{{ q.qtype }}">{{ qtypes.get(q.qtype, q.qtype) }}</span>
+<span class="tag" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span>
+<div class="q-content">{{ q.question }}</div>
+<div class="ops">
+<a class="btn-small" href="/question/{{ q.id }}">查看</a>
+{% if can_manage %}
+<form method="POST" action="/team/{{ tid }}/questions/delete/{{ q.id }}" style="display:inline"
+onsubmit="return confirm('删除该题目？')"><button class="btn-small">🗑️ 删除</button></form>
+{% endif %}
+</div>
+</div>
+{% else %}
+<div class="card section"><p class="empty">还没有内部题目</p></div>
+{% endfor %}
+</div>
+{% include '_mathjax.html' %}
+</body></html>

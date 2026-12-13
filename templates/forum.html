@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>讨论区</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>💬 讨论区</h1>
+        <a href="/forum/new" class="btn primary">✍️ 发布文章</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% for p in posts %}
+    <div class="card post-item {% if p.pinned %}pinned{% endif %}">
+        <div class="post-head">
+            {% if p.pinned %}<span class="tag pinned">📌 置顶</span>{% endif %}
+            <a href="/post/{{ p.id }}" class="post-title">{{ p.title }}</a>
+        </div>
+        <p class="post-excerpt">{{ p.content[:120] }}{% if p.content|length > 120 %}...{% endif %}</p>
+        <div class="post-meta">
+            <a href="/user/{{ p.author_id }}">{{ p.author_name }}</a>
+            <span>{{ p.created_at }}{% if p.updated_at != p.created_at %}（已编辑）{% endif %}</span>
+            <span>💬 {{ p.comment_count }}</span>
+            <span>👁 {{ p.view_count or 0 }}</span>
+            <div class="post-ops">
+                {% if current_user.is_admin %}
+                    {% if p.pinned %}
+                        <a href="/admin/post/{{ p.id }}/unpin" class="btn-small">取消置顶</a>
+                    {% else %}
+                        <a href="/admin/post/{{ p.id }}/pin" class="btn-small warn">置顶</a>
+                    {% endif %}
+                    <a href="/admin/post/{{ p.id }}/delete" class="btn-small reject"
+                       onclick="return confirm('确定删除该文章？所有评论将一并删除')">删除</a>
+                {% endif %}
+                {% if p.author_id == current_user.id %}
+                    <a href="/post/{{ p.id }}/edit" class="btn-small">编辑</a>
+                    <a href="/post/{{ p.id }}/delete" class="btn-small reject"
+                       onclick="return confirm('确定删除自己的文章？')">删除</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <p class="empty">还没有文章，来发第一篇吧！</p>
+    {% endfor %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

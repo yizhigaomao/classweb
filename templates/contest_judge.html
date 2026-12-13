@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>判题 - {{ c.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>⚖️ 判题：{{ c.title }}</h1>
+        {% if pending %}<span class="tag pending">{{ pending }} 份待判</span>{% endif %}
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <p class="hint">主观题没有标准答案，由判题者人工给分。选择题与填空题已自动判分，此处仅供参考。</p>
+
+    {% for s in subs %}
+    <div class="card judge-item">
+        <div class="meta-row">
+            <span class="tag qtype-{{ s.qtype }}">{{ QTYPE[s.qtype] }}</span>
+            <b>第{{ s.order_index + 1 }}题 {{ s.title }}</b>
+            <span class="tag subject">{{ s.uname }}</span>
+            <span class="meta-info">满分 {{ s.full_score }} 分</span>
+        </div>
+        <p class="q-content">{{ s.content }}</p>
+        {% if s.qtype == 'subjective' and s.ref_answer %}
+            <p class="hint">参考答案：{{ s.ref_answer }}</p>
+        {% endif %}
+
+        <div class="answer-box">
+            <p><b>作答内容：</b></p>
+            {% if s.answer_text %}<pre class="answer-text">{{ s.answer_text }}</pre>{% else %}<p class="hint">（未填写文字）</p>{% endif %}
+            {% if s.answer_image %}
+                <p><b>图片：</b><br><img src="/uploads/{{ s.answer_image }}" class="answer-img" alt="作答图片"></p>
+            {% endif %}
+        </div>
+
+        {% if s.qtype == 'subjective' %}
+        <form method="POST" action="/contest/judge/{{ s.aid }}" class="score-form">
+            <label class="field inline">
+                <span>给分（0-{{ s.full_score }}）</span>
+                <input type="number" name="score" step="0.5" min="0" max="{{ s.full_score }}"
+                       value="{{ s.judge_score if s.judge_score is not none else '' }}" required>
+            </label>
+            <label class="field inline">
+                <span>评语</span>
+                <input name="comment" placeholder="可选" value="{{ s.judge_comment or '' }}">
+            </label>
+            <button class="btn primary">保存评分</button>
+        </form>
+        {% else %}
+            <p class="hint">客观题自动判分：<b>{{ s.auto_score if s.auto_score is not none else 0 }}</b> / {{ s.full_score }}（无需人工评分）</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty">还没有任何提交</p>
+    {% endfor %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>修改初始密码</title><link rel="stylesheet" href="/static/style.css"><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+<div class="container">
+    <div class="login-box">
+        <h1>🔐 请先修改密码</h1>
+        <p class="hint">检测到你的账号仍在使用初始弱密码（<b>{{ weak }}</b>），
+            为了账号安全，设置一个新密码后才能继续使用。</p>
+        {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+        <form method="POST">
+            <input type="password" name="new_password" placeholder="新密码（至少 4 位）" required autofocus>
+            <input type="password" name="new_password2" placeholder="再输入一次新密码" required>
+            <button>保存并进入</button>
+        </form>
+        <p class="hint">请勿继续使用 {{ weak }}、生日等容易被猜到的密码。</p>
+        <p class="hint"><a href="{{ url_for('logout') }}">退出登录</a></p>
+    </div>
+</div>
+</body>
+</html>

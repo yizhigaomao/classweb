@@ -1,0 +1,716 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ t.name }} - 团队</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.tile{flex:1;min-width:110px;border:1px solid #e0e0e0;border-radius:8px;padding:12px;text-align:center;background:#fafafa;text-decoration:none;color:inherit}
+.tile b{display:block;font-size:22px;color:#1e88e5}
+.notice{background:#fff8e1;border-left:4px solid #ffa000;padding:10px 14px;margin:10px 0;white-space:pre-wrap}
+.team-sw{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;padding:8px 10px;
+    background:#f7f9fc;border:1px solid #e2e8f0;border-radius:10px}
+.team-sw a{padding:5px 12px;border-radius:16px;background:#fff;border:1px solid #dbe3ec;
+    color:#4a5b70;text-decoration:none;font-size:13px;white-space:nowrap}
+.team-sw a.on{background:#1a73e8;border-color:#1a73e8;color:#fff;font-weight:600}
+.team-sw .lb{font-size:12px;color:#8a97a8}
+.tag.r-owner{background:#e3f2fd;color:#1565c0}
+.tag.r-admin{background:#f3e5f5;color:#6a1b9a}
+.tag.r-member{background:#eef2f8;color:#64748b}
+.mod-chk{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.mod-chk label{display:flex;align-items:center;gap:4px;font-size:13px;background:#f7f9fc;
+    border:1px solid #e2e8f0;border-radius:8px;padding:5px 10px;cursor:pointer}
+/* TEAM_REVIEW_UI_V1：审核卡片复用主题库审核页视觉 */
+.rv-card{margin:8px 0}
+.rv-card .q-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rv-card .meta-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.rv-card .meta-info{font-size:12px;color:#8a97a8}
+.rv-card .q-text{margin:6px 0;white-space:pre-wrap;word-break:break-word}
+.rv-block .batch-bar{margin:8px 0}
+.rv-block .bd-list{max-height:220px;overflow:auto;background:#f7f9fc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin:10px 0}
+.rv-block .bd-item{font-size:13px;padding:2px 0;color:#4a5b70}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="header">
+        <h1>👥 {{ t.name }}
+        {% if role == 'owner' %}<span class="tag r-owner">创建者</span>
+        {% elif role == 'admin' %}<span class="tag r-admin">团队管理员</span>
+        {% elif role == 'member' %}<span class="tag r-member">成员</span>{% endif %}
+        {% if current_user.is_admin and role != 'owner' %}<span class="tag" style="background:#fce4ec;color:#c2185b">主管理员查看</span>{% endif %}
+        </h1>
+        <div class="ops">
+            <a href="/teams" class="btn-small">← 团队列表</a>
+            {% if role and role != 'owner' %}
+            <form method="POST" action="/team/{{ tid }}/leave" style="display:inline"
+            onsubmit="return confirm('退出该团队？')"><button class="btn-small">退出团队</button></form>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ---- 团队切换：直接在主页面形态里换团队 ---- #}
+    <div class="team-sw">
+        <span class="lb">我的团队：</span>
+        {% for s in switcher %}
+        <a href="/team/{{ s.id }}?tab={{ tab }}" class="{% if s.id == tid %}on{% endif %}">{{ s.name }}</a>
+        {% endfor %}
+        {% if not current_user.is_guest %}<a href="/teams">＋ 加入/创建</a>{% endif %}
+    </div>
+
+    {% if t.description %}<div class="card section">{{ t.description }}</div>{% endif %}
+    {% if t.notice %}<div class="notice">📢 {{ t.notice }}</div>{% endif %}
+
+    {# ---- 模块标签：团队没开启的模块自动隐藏 ---- #}
+    <div class="tabs">
+        <a class="tab {% if tab=='home' %}on{% endif %}" href="/team/{{ tid }}?tab=home">🏠 概览</a>
+        {% for k, label in module_defs %}
+            {% if k in modules %}
+            <a class="tab {% if tab==k %}on{% endif %}" href="/team/{{ tid }}?tab={{ k }}">{{ label }}
+                {% if k=='files' and f_cnt %}<span class="cnt-n">{{ f_cnt }}</span>{% endif %}
+                {% if k=='questions' and q_cnt %}<span class="cnt-n">{{ q_cnt }}</span>{% endif %}
+                {% if k=='papers' and p_cnt %}<span class="cnt-n">{{ p_cnt }}</span>{% endif %}
+                {% if k=='sets' and s_cnt %}<span class="cnt-n">{{ s_cnt }}</span>{% endif %}
+                {% if k=='forum' and post_cnt %}<span class="cnt-n">{{ post_cnt }}</span>{% endif %}
+                {% if k=='htmls' and h_cnt %}<span class="cnt-n">{{ h_cnt }}</span>{% endif %}
+            </a>
+            {% endif %}
+        {% endfor %}
+        {% if can_manage %}
+        <a class="tab {% if tab=='manage' %}on{% endif %}" href="/team/{{ tid }}?tab=manage">⚙️ 团队管理{% if pend_cnt %}<span class="cnt-n">{{ pend_cnt }}</span>{% endif %}</a>
+        {% endif %}
+    </div>
+
+    {# ================= 概览 ================= #}
+    {% if tab == 'home' %}
+    <div class="stat-row">
+        {% if 'files' in modules %}<a href="/team/{{ tid }}?tab=files" class="stat-box"><b>{{ f_cnt }}</b><span>内部资料</span></a>{% endif %}
+        {% if 'questions' in modules %}<a href="/team/{{ tid }}?tab=questions" class="stat-box"><b>{{ q_cnt }}</b><span>内部题目</span></a>{% endif %}
+        {% if 'papers' in modules %}<a href="/team/{{ tid }}?tab=papers" class="stat-box"><b>{{ p_cnt }}</b><span>内部测试</span></a>{% endif %}
+        {% if 'sets' in modules %}<a href="/team/{{ tid }}?tab=sets" class="stat-box"><b>{{ s_cnt }}</b><span>内部题单</span></a>{% endif %}
+    </div>
+
+    <div class="quick-links">
+        {% if 'questions' in modules %}<a href="/upload_question?team={{ tid }}" class="btn primary">✏️ 出内部题</a>{% endif %}
+        {% if 'sets' in modules %}<a href="/team/{{ tid }}/sets/new" class="btn">➕ 新建内部题单</a>{% endif %}
+        {% if 'forum' in modules %}<a href="/team/{{ tid }}/forum/new" class="btn">✍️ 发内部帖</a>{% endif %}
+        {% if 'htmls' in modules %}<a href="/team/{{ tid }}/html/new" class="btn">🧩 发内部作品</a>{% endif %}
+    </div>
+
+    <div class="tiles">
+        {% for k, label in module_defs %}
+            {% if k in modules %}
+            <a class="tile" href="/team/{{ tid }}?tab={{ k }}">
+                <b>{% if k=='files' %}{{ f_cnt }}{% elif k=='questions' %}{{ q_cnt }}{% elif k=='papers' %}{{ p_cnt }}{% elif k=='sets' %}{{ s_cnt }}{% elif k=='forum' %}{{ post_cnt }}{% else %}{{ h_cnt }}{% endif %}</b>
+                {{ label }}
+            </a>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="card section">
+        <h3>👥 成员（{{ members|length }}）</h3>
+        <p class="hint">
+            {% for m in members %}{{ m.uname }}{% if m.role=='owner' %}（创建者）{% elif m.role=='admin' %}（管理员）{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}
+        </p>
+        {% if can_manage %}<a href="/team/{{ tid }}?tab=manage" class="btn-small">⚙️ 进入团队管理</a>{% endif %}
+    </div>
+
+    {% if 'forum' in modules %}
+    <div class="card section">
+        <h3>💬 最近讨论</h3>
+        {% for p in recent_posts %}
+        <div class="card" style="margin:6px 0;padding:8px">
+            <a href="/post/{{ p.id }}"><b>{{ p.title }}</b></a>
+            <span class="hint">by {{ p.author_name }} ｜ {{ p.created_at }}</span>
+        </div>
+        {% else %}
+        <p class="empty">还没有内部讨论</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {# ================= 资料 ================= #}
+    {% elif tab == 'files' %}
+    <div class="card section">
+        <div class="ops" style="flex-wrap:wrap;gap:8px">
+            <form method="GET" action="/team/{{ tid }}" style="display:inline" class="ops">
+                <input type="hidden" name="tab" value="files">
+                <input type="text" name="q" value="{{ search_q or '' }}" placeholder="🔍 搜资料名或标签">
+                <button class="btn-small primary">搜索</button>
+                {% if search_q %}<a class="btn-small" href="/team/{{ tid }}?tab=files">清除</a>{% endif %}
+            </form>
+            {% if can_manage %}
+            <form method="POST" action="/team/{{ tid }}/folders/new" style="display:inline" class="ops">
+                <input type="hidden" name="parent" value="{{ cur_folder or 0 }}">
+                <input type="text" name="name" placeholder="新建文件夹名" required style="max-width:150px">
+                <button class="btn-small">📁 新建文件夹</button>
+            </form>
+            {% endif %}
+        </div>
+        <p class="hint">📂 路径：
+            <a href="/team/{{ tid }}?tab=files">根目录</a>
+            {% for fp in folder_path %}/ <a href="/team/{{ tid }}?tab=files&folder={{ fp.id }}">{{ fp.name }}</a>{% endfor %}
+            {% if search_q %}｜ 搜索「{{ search_q }}」（跨文件夹）{% endif %}
+            {% if cur_tag %}｜ 标签「{{ cur_tag }}」{% endif %}
+        </p>
+        {% if all_tags %}
+        <p class="hint" style="margin-top:6px">🏷️ 标签：
+            <a class="tag" href="/team/{{ tid }}?tab=files{% if cur_folder %}&folder={{ cur_folder }}{% endif %}"
+               style="{% if not cur_tag %}background:#ff9800;color:#fff{% endif %}">全部</a>
+            {% for tg, c in all_tags %}
+            <a class="tag" href="/team/{{ tid }}?tab=files&tag={{ tg|urlencode }}{% if cur_folder %}&folder={{ cur_folder }}{% endif %}"
+               style="{% if cur_tag == tg %}background:#ff9800;color:#fff{% endif %}">{{ tg }}·{{ c }}</a>
+            {% endfor %}
+        </p>
+        {% endif %}
+    </div>
+
+    {% if folders and not search_q %}
+    <div class="card section"><h3>📁 文件夹</h3></div>
+    {% for fd in folders %}
+      {% if (fd.parent_id or 0) == (cur_folder or 0) %}
+      <div class="card section">
+        <b><a href="/team/{{ tid }}?tab=files&folder={{ fd.id }}">📁 {{ fd.name }}</a></b>
+        <span class="hint">｜ {{ fd.created_at }}</span>
+        {% if can_manage %}
+        <form method="POST" action="/team/{{ tid }}/folders/{{ fd.id }}/delete" style="display:inline"
+              onsubmit="return confirm('删除文件夹「{{ fd.name }}」？其中资料会移回根目录')">
+            <button class="btn-small">🗑️ 删除</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    <div class="card section">
+        <h3>⬆️ 上传到本团队{% if cur_folder %}（当前文件夹）{% endif %}</h3>
+        <p class="hint">在这里上传的文件<b>自动归属本团队</b>{% if cur_folder %}并放入当前文件夹{% endif %}，
+            只有团队成员可见，不会出现在公开资料区。</p>
+    </div>
+    {% include '_upload_block.html' %}
+
+    <div class="card section"><h3>📂 团队资料（{{ rows|length }}）</h3></div>
+    {% for f in rows %}
+    <div class="card section">
+        <b>{% if f.is_pinned %}📌 {% endif %}{{ f.orig_name or f.filename }}</b>
+        {% for tg in (f.tags or ',通用,').split(',') %}{% if tg %}<span class="tag">{{ tg }}</span>{% endif %}{% endfor %}
+        <p class="hint">{{ f.uploader }} ｜ {{ f.time }} ｜ {{ fmt_size(f.size) }}</p>
+        <div class="ops">
+            <a class="btn-small primary" href="/download/{{ f.id }}">⬇ 下载</a>
+            {% set _pk = preview_kind(f.orig_name or f.filename) %}
+            {% if _pk and _pk != 'office' %}<a class="btn-small" href="/preview/{{ f.id }}" target="_blank"
+            rel="noopener" title="在线预览（按需加载）">👁 预览</a>{% endif %}
+            {% if can_manage %}
+            <form method="POST" action="/team/{{ tid }}/files/{{ f.id }}/pin" style="display:inline">
+                <button class="btn-small">{% if f.is_pinned %}取消置顶{% else %}📌 置顶{% endif %}</button>
+            </form>
+            {% endif %}
+            {% if can_manage or f.uploader_id == current_user.id %}
+            <form method="POST" action="/team/{{ tid }}/files/{{ f.id }}/tags" style="display:inline" class="ops">
+                <input type="text" name="tags" value="{{ (f.tags or ',通用,').strip(',') }}"
+                       style="max-width:140px" title="逗号分隔，留空=通用">
+                <button class="btn-small">🏷️ 标签</button>
+            </form>
+            <form method="POST" action="/team/{{ tid }}/files/{{ f.id }}/move" style="display:inline" class="ops">
+                <select name="folder_id">
+                    <option value="0">根目录</option>
+                    {% for fd in folders %}<option value="{{ fd.id }}"{% if (f.folder_id or 0)==fd.id %} selected{% endif %}>{{ fd.name }}</option>{% endfor %}
+                </select>
+                <button class="btn-small">↔️ 移动</button>
+            </form>
+            {% endif %}
+            {% if can_manage %}
+            <form method="POST" action="/team/{{ tid }}/files/delete/{{ f.id }}" style="display:inline"
+            onsubmit="return confirm('删除该资料？')"><button class="btn-small">🗑️ 删除</button></form>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">{% if search_q or cur_tag %}没有匹配的资料{% else %}还没有内部资料{% endif %}</p></div>
+    {% endfor %}
+
+    {# ================= 题目 ================= #}
+    {% elif tab == 'questions' %}
+    <div class="card section">
+        <p class="hint">只有团队成员可见可刷。</p>
+        <div class="ops">
+            <a class="btn-small primary" href="/upload_question?team={{ tid }}">✏️ 出一道团队内部题</a>
+            <a class="btn-small" href="/batch_import?team={{ tid }}">📦 批量导入</a>
+        </div>
+    </div>
+    {% for q in rows %}
+    <div class="card section">
+        <b>{{ q.title }}</b>
+        <span class="tag qtype-{{ q.qtype }}">{{ qtypes.get(q.qtype, q.qtype) }}</span>
+        <span class="tag" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span>
+        <div class="q-content">{{ q.question }}</div>
+        <div class="ops">
+            <a class="btn-small" href="/question/{{ q.id }}">查看</a>
+            {% if can_manage %}
+            <form method="POST" action="/team/{{ tid }}/questions/delete/{{ q.id }}" style="display:inline"
+            onsubmit="return confirm('删除该题目？')"><button class="btn-small">🗑️ 删除</button></form>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">还没有内部题目</p></div>
+    {% endfor %}
+
+    {# ================= 测试 ================= #}
+    {% elif tab == 'papers' %}
+    <div class="card section">
+        <p class="hint">只有团队成员可见可考。创建方法：新建试卷时选择「归属团队」为本团队。</p>
+    </div>
+    {% for p in rows %}
+    <div class="card section">
+        <b><a href="/paper/{{ p.id }}">{{ p.title }}</a></b>
+        <p class="hint">满分 {{ p.total_score }} 分 ｜ {% if p.duration %}限时 {{ p.duration }} 分钟{% else %}不限时{% endif %} ｜ {{ p.created_at }}</p>
+        <div class="ops">
+            <a class="btn-small primary" href="/paper/{{ p.id }}">进入</a>
+            {% if can_manage %}
+            <form method="POST" action="/team/{{ tid }}/papers/delete/{{ p.id }}" style="display:inline"
+            onsubmit="return confirm('删除该测试？')"><button class="btn-small">🗑️ 删除</button></form>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">还没有内部测试</p></div>
+    {% endfor %}
+
+    {# ================= 题单 ================= #}
+    {% elif tab == 'sets' %}
+    <div class="card section">
+        <a class="btn-small primary" href="/team/{{ tid }}/sets/new">➕ 新建内部题单</a>
+        <span class="hint">题单归属自动锁定本团队</span>
+    </div>
+    {% for s in rows %}
+    <div class="card section">
+        <b><a href="/set/{{ s.id }}">{{ s.name }}</a></b>
+        {% if s.description %}<p class="hint">{{ s.description }}</p>{% endif %}
+        {% if can_manage %}<a href="/set/{{ s.id }}/delete" class="btn-small danger" onclick="return confirm('删除该内部题单？')">🗑 删除</a>{% endif %}
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">还没有内部题单</p></div>
+    {% endfor %}
+
+    {# ================= 讨论 ================= #}
+    {% elif tab == 'forum' %}
+    <div class="card section">
+        <a class="btn-small primary" href="/team/{{ tid }}/forum/new">✍️ 发帖</a>
+        <span class="hint">🔒 这里的帖子只有团队成员可见，不会出现在公共讨论区。</span>
+    </div>
+    {% for p in posts %}
+    <div class="card section">
+        <h3><a href="/post/{{ p.id }}">{{ p.title }}</a></h3>
+        <p class="hint">{{ p.author_name }} ｜ {{ p.created_at }} ｜ {{ p.comment_count }} 条评论</p>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">还没有内部讨论</p></div>
+    {% endfor %}
+
+    {# ================= 团队群聊 ================= #}
+    {% elif tab == 'chat' %}
+    <div class="card section">
+        <h3>🗨️ 团队公共消息区</h3>
+        <p class="hint">🔒 只有本团队成员可见的消息，类似群聊。消息保留 {{ chat_keep_days }} 天自动清理；自己的消息可在 {{ chat_revoke_sec }} 秒内撤回。请勿发送违规内容，可举报。</p>
+    </div>
+    <div class="card section" style="max-height:520px;overflow:auto">
+        {% for c in chats|reverse %}
+        <div style="display:flex;gap:8px;margin:8px 0;{% if c.user_id == current_user.id %}flex-direction:row-reverse{% endif %}">
+            <div style="max-width:74%;padding:8px 12px;border-radius:14px;background:{% if c.user_id == current_user.id %}#dbeafe{% else %}#fff{% endif %};border:1px solid {% if c.user_id == current_user.id %}#bfdbfe{% else %}#e6e8eb{% endif %};font-size:14px;line-height:1.6;word-break:break-word;white-space:pre-wrap">
+                {% if c.revoked %}<span style="color:#999;font-style:italic">{{ c.content }}</span>{% else %}{{ c.content }}{% endif %}
+            </div>
+            <div style="font-size:11px;color:#999;align-self:flex-end;white-space:nowrap">
+                {{ c.uname }} ｜ {{ c.created_at }}
+                {% if c.user_id == current_user.id %}
+                    {% if not c.revoked and c.created_ts and (now_ts - c.created_ts) <= chat_revoke_sec %}
+                    <form method="POST" action="/team_chat/{{ c.id }}/revoke" style="display:inline">
+                        <button class="btn-small" style="font-size:11px;padding:1px 6px">撤回</button>
+                    </form>
+                    {% endif %}
+                {% else %}
+                <form method="POST" action="/team_chat/{{ c.id }}/report" style="display:inline">
+                    <input type="hidden" name="reason" value="违规群聊消息">
+                    <button class="btn-small reject" style="font-size:11px;padding:1px 6px">举报</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <p class="empty">还没有消息，发一条开始群聊吧。</p>
+        {% endfor %}
+    </div>
+    <form method="POST" action="/team/{{ tid }}/chat/send" class="card section">
+        <textarea name="content" rows="3" maxlength="{{ 500 }}" placeholder="发送给团队所有成员（最多 500 字）..." required></textarea>
+        <button class="btn primary">发送消息</button>
+    </form>
+
+    {# ================= 作品 ================= #}
+    {% elif tab == 'htmls' %}
+    <div class="card section">
+        <a class="btn-small primary" href="/team/{{ tid }}/html/new">➕ 发布团队作品</a>
+        <span class="hint">仅团队成员可见，不参与公开审核。</span>
+    </div>
+    {% for h in rows %}
+    <div class="card section">
+        <b><a href="/html/{{ h.id }}">{{ h.title }}</a></b>
+        <span class="hint">by {{ h.uname or '—' }} ｜ 浏览 {{ h.views or 0 }}</span>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">本团队还没有作品</p></div>
+    {% endfor %}
+
+    {# ================= 团队管理 ================= #}
+    {% elif tab == 'manage' %}
+    {# ===== TEAM_TIER_V1：团队级别 / 配额 / 发题审核 ===== #}
+    <div class="card section">
+        <h3>⭐ 团队级别与配额</h3>
+        <p class="hint">
+            当前：<b>{{ '高级团队' if t_adv else '普通团队' }}</b>
+            {% if not t_adv %}｜成员 {{ members|length }} / {{ normal_member_max }} 人{% endif %}
+        </p>
+        <p class="hint" style="margin-top:6px">
+            {% if storage_limit_mb > 0 %}
+                {% set pct = (storage_used_bytes / (storage_limit_mb * 1048576) * 100)|round|int %}
+                📁 资料容量（实时）：<b>{{ storage_used_mb }} MB / {{ storage_limit_mb }} MB</b>（{{ pct }}%）
+                <div style="height:10px;background:#e9ecef;border-radius:6px;margin:6px 0;max-width:460px;overflow:hidden">
+                    <div style="height:100%;width:{{ pct if pct < 100 else 100 }}%;background:{{ '#dc3545' if pct >= 90 else ('#ffc107' if pct >= 70 else '#28a745') }}"></div>
+                </div>
+                <span style="font-size:12px;color:#888">超出后不会删除任何已有资料，仅禁止继续上传。</span>
+            {% else %}
+                📁 资料容量（实时）：<b>{{ storage_used_mb }} MB / 不受限</b>
+            {% endif %}
+        </p>
+        {% if current_user.is_admin %}
+        <form method="POST" action="/team/{{ tid }}/set_level/{{ 0 if t_adv else 1 }}" style="display:inline"
+              onsubmit="return confirm('确认将本团队设为{{ '普通' if t_adv else '高级' }}团队？')">
+            <button class="btn-small">主管理员：设为{{ '普通' if t_adv else '高级' }}团队</button>
+        </form>
+        <form method="POST" action="/team/{{ tid }}/set_storage_limit" style="display:inline;margin-left:8px">
+            <label style="font-size:13px">资料限额(MB)：
+                <input type="number" name="storage_limit_mb" min="0" step="1" style="width:90px"
+                       value="{{ storage_limit_mb if storage_limit_mb > 0 else '' }}" placeholder="默认">
+            </label>
+            <button class="btn-small">保存限额</button>
+            <span class="hint" style="font-size:12px">留空或 0 = 恢复默认（普通 {{ normal_storage_mb }} MB / 高级不受限）</span>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="card section">
+        <h3>📢 团队公告</h3>
+        <form method="POST" action="/team/{{ tid }}/notice">
+            <p><textarea name="notice" rows="3" class="answer-input" placeholder="公告显示在团队主页顶部，留空则清除">{{ t.notice }}</textarea></p>
+            <button class="btn-small primary">更新公告</button>
+        </form>
+    </div>
+
+    {% if t_adv and (is_owner or current_user.is_admin) %}
+    <div class="card section">
+        <h3>🔒 发题审核</h3>
+        <p class="hint">开启后，团队成员发布到本团队的题目需由创建者或团队管理员审核通过后，成员才可练习。</p>
+        <form method="POST" action="/team/{{ tid }}/review_toggle">
+            <label><input type="radio" name="need_review" value="1" {% if t_need_review %}checked{% endif %}> 开启审核</label>
+            &nbsp;&nbsp;
+            <label><input type="radio" name="need_review" value="0" {% if not t_need_review %}checked{% endif %}> 关闭审核</label>
+            &nbsp;&nbsp;<button class="btn-small primary">保存</button>
+        </form>
+        {% if review_qs or review_ps %}
+        <div class="rv-block">
+          <h4 style="margin:14px 0 6px">📝 待审题目（{{ review_qs|length }}）</h4>
+          {% if review_qs %}
+          <div class="batch-bar">
+            <label class="chk-all"><input type="checkbox" id="qChkAll" onchange="rvToggleAll(this,'qchk')"> 全选题目</label>
+            <span class="sel-count" id="qSelCount">已选 0 道</span>
+            <button type="button" class="btn-small" onclick="rvToggleInv('qchk')">反选</button>
+            <button type="button" class="btn-small primary" onclick="rvAskBatch('q','pass')">✅ 批量通过</button>
+            <button type="button" class="btn-small reject" onclick="rvAskBatch('q','reject')">❌ 批量驳回</button>
+          </div>
+          <p class="hint">「通过」后团队成员即可练习；驳回会删除该题及其答题记录，不可撤销。</p>
+          {% for q in review_qs %}
+          <div class="question rv-card">
+            <div class="q-head">
+              <input type="checkbox" class="qchk" value="{{ q.id }}" onchange="rvUpdCount('qchk','qSelCount','qChkAll')">
+              <span class="q-no">{{ fmt_qid(q.id) }}</span>
+              <b>{{ q.title or ('#' ~ q.id) }}</b>
+            </div>
+            <div class="meta-row">
+              {% if q.subject %}<span class="tag subject">{{ q.subject }}</span>{% endif %}
+              <span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span>
+              <span class="tag qtype-{{ q.qtype }}">{{ QTYPE[q.qtype] }}</span>
+              <span class="meta-info">{{ q.uname or '—' }} · {{ q.upload_time or '' }}</span>
+            </div>
+            {% if q.question %}<p class="q-text">{{ q.question }}</p>{% endif %}
+            {% if q.image %}<p class="q-text">{{ exp_imgs([pb_img_url(q.image)]) }}</p>{% endif %}
+            {% if q.option_a or q.option_b or q.option_c or q.option_d %}
+            <small>A.{{ q.option_a }} ｜ B.{{ q.option_b }} ｜ C.{{ q.option_c }} ｜ D.{{ q.option_d }}</small>
+            {% endif %}
+            <p class="meta-info">正确答案：<b>{{ q.answer }}</b>{% if q.explanation or exp_img_urls(q) %} ｜ 解析：{{ q.explanation }}{{ exp_imgs(exp_img_urls(q)) }}{% endif %}</p>
+            <div class="ops" style="margin-top:10px">
+              <form method="POST" action="/team/{{ tid }}/question_review/{{ q.id }}/pass" style="display:inline">
+                <button class="btn-small primary">✅ 通过</button></form>
+              <form method="POST" action="/team/{{ tid }}/question_review/{{ q.id }}/reject" style="display:inline"
+                    onsubmit="return confirm('驳回并删除该题「{{ (q.title or ('#' ~ q.id))|e }}」？')">
+                <button class="btn-small reject">❌ 驳回</button></form>
+            </div>
+          </div>
+          {% endfor %}
+          {% else %}<p class="empty">暂无待审题目</p>{% endif %}
+
+          <h4 style="margin:18px 0 6px">📄 待审试卷（{{ review_ps|length }}）</h4>
+          {% if review_ps %}
+          <div class="batch-bar">
+            <label class="chk-all"><input type="checkbox" id="pChkAll" onchange="rvToggleAll(this,'pchk')"> 全选试卷</label>
+            <span class="sel-count" id="pSelCount">已选 0 套</span>
+            <button type="button" class="btn-small" onclick="rvToggleInv('pchk')">反选</button>
+            <button type="button" class="btn-small primary" onclick="rvAskBatch('p','pass')">✅ 批量通过</button>
+            <button type="button" class="btn-small reject" onclick="rvAskBatch('p','reject')">❌ 批量驳回</button>
+          </div>
+          {% for p in review_ps %}
+          <div class="question rv-card">
+            <div class="q-head">
+              <input type="checkbox" class="pchk" value="{{ p.id }}" onchange="rvUpdCount('pchk','pSelCount','pChkAll')">
+              <span class="q-no">#P{{ p.id }}</span>
+              <b><a href="/paper/{{ p.id }}" target="_blank" rel="noopener">{{ p.title or ('#' ~ p.id) }}</a></b>
+            </div>
+            <div class="meta-row">
+              <span class="tag">满分 {{ p.total_score }}</span>
+              {% if p.duration %}<span class="tag">限时 {{ p.duration }} 分钟</span>{% endif %}
+              <span class="tag">{{ p.pcnt }} 题</span>
+              <span class="meta-info">{{ p.uname or '—' }} · {{ p.created_at or '' }}</span>
+            </div>
+            {% if p.description %}<p class="q-text">{{ p.description }}</p>{% endif %}
+            <div class="ops" style="margin-top:10px">
+              <form method="POST" action="/team/{{ tid }}/paper_review/{{ p.id }}/pass" style="display:inline">
+                <button class="btn-small primary">✅ 通过</button></form>
+              <form method="POST" action="/team/{{ tid }}/paper_review/{{ p.id }}/reject" style="display:inline"
+                    onsubmit="return confirm('驳回并删除该试卷「{{ (p.title or ('#' ~ p.id))|e }}」？')">
+                <button class="btn-small reject">❌ 驳回</button></form>
+            </div>
+          </div>
+          {% endfor %}
+          {% else %}<p class="empty">暂无待审试卷</p>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card section">
+        <h3>🧩 功能模块</h3>
+        <p class="hint">关闭的模块，其标签对所有成员隐藏（内容保留，不会删除）。团队管理员 {{ admin_cnt }} / {{ max_admins }} 人</p>
+        <form method="POST" action="/team/{{ tid }}/modules">
+            <div class="mod-chk">
+                {% for k, label in module_defs %}
+                <label><input type="checkbox" name="mod_{{ k }}" {% if k in modules %}checked{% endif %}>{{ label }}</label>
+                {% endfor %}
+            </div>
+            <button class="btn-small primary">保存模块设置</button>
+        </form>
+    </div>
+
+    <div class="card section">
+        <h3>👥 成员（{{ members|length }}）</h3>
+        <table class="q-table">
+        <tr><th>姓名</th><th>学号</th><th>角色</th><th>加入时间</th><th>操作</th></tr>
+        {% for m in members %}
+        <tr>
+        <td>{{ m.uname }}</td><td>{{ m.sid }}</td>
+        <td>
+        {% if m.role=='owner' %}<span class="tag r-owner">创建者</span>
+        {% elif m.role=='admin' %}<span class="tag r-admin">团队管理员</span>
+        {% else %}<span class="tag r-member">成员</span>{% endif %}
+        </td>
+        <td>{{ m.joined_at }}</td>
+        <td>
+        {% if is_owner and m.role=='member' %}
+        <form method="POST" action="/team/{{ tid }}/set_admin/{{ m.user_id }}" style="display:inline">
+        <button class="btn-small">设为管理员</button></form>
+        {% endif %}
+        {% if is_owner and m.role=='admin' %}
+        <form method="POST" action="/team/{{ tid }}/unset_admin/{{ m.user_id }}" style="display:inline"
+        onsubmit="return confirm('撤除「{{ m.uname }}」的团队管理员身份？')">
+        <button class="btn-small">撤除管理员</button></form>
+        {% endif %}
+        {% if kickable.get(m.user_id) %}
+        <form method="POST" action="/team/{{ tid }}/kick/{{ m.user_id }}" style="display:inline"
+        onsubmit="return confirm('移除「{{ m.uname }}」？')"><button class="btn-small">移除</button></form>
+        {% endif %}
+        </td>
+        </tr>
+        {% endfor %}
+        </table>
+        <form method="POST" action="/team/{{ tid }}/add_member" style="margin-top:8px">
+            <input name="student_id" class="answer-input" placeholder="输入学号直接添加" required style="max-width:220px">
+            <button class="btn-small">添加</button>
+        </form>
+    </div>
+
+    <div class="card section">
+        <h3>📨 加入申请（{{ requests|length }}）</h3>
+        {% for r in requests %}
+        <div class="card" style="margin:6px 0;padding:8px">
+            <b>{{ r.uname }}</b><span class="hint">（学号 {{ r.sid }}）｜ {{ r.created_at }}</span>
+            {% if r.message %}<div class="card" style="padding:8px;margin:6px 0">{{ r.message }}</div>{% endif %}
+            <div class="ops">
+                <form method="POST" action="/team/{{ tid }}/requests/{{ r.id }}/approve" style="display:inline">
+                <button class="btn-small primary">✅ 通过</button></form>
+                <form method="POST" action="/team/{{ tid }}/requests/{{ r.id }}/reject" style="display:inline"
+                onsubmit="return confirm('拒绝「{{ r.uname }}」的申请？')">
+                <button class="btn-small">❌ 拒绝</button></form>
+            </div>
+        </div>
+        {% else %}
+        <p class="empty">暂无待处理的加入申请</p>
+        {% endfor %}
+    </div>
+
+    <div class="card section">
+        <h3>🎫 无账号团队成员（{{ guests|length }}）</h3>
+        {% if allow_guest %}
+        <p class="hint">给他起个名字并设密码，系统自动生成登录账号。ta 只能看到本团队，不进排行榜、没有个人主页。</p>
+        <form method="POST" action="/team/{{ tid }}/guests">
+            <p>用户名（显示名）<br><input name="guest_name" class="answer-input" placeholder="如：旁听生小李" required style="max-width:260px"></p>
+            <p>密码<br><input name="guest_pwd" class="answer-input" placeholder="至少 4 位" required style="max-width:260px"></p>
+            <button class="btn primary">创建</button>
+        </form>
+        {% else %}
+        <p class="hint" style="color:#c62828">🔒 本团队不开放创建临时成员 —— 只有<b>管理员</b>或<b>副管理员</b>创建的团队才可以添加无账号成员。{% if guests|length %}<br><span style="color:#666">（下方为已创建的成员，仅可封禁/删除）</span>{% endif %}</p>
+        {% endif %}
+        {% for g in guests %}
+        <div class="card" style="margin:8px 0;padding:8px">
+            <b>{{ g.name }}</b>
+            {% if g.banned %}<span class="tag" style="background:#ffebee;color:#c62828">已封禁</span>{% endif %}
+            <p class="hint">登录账号：<code>{{ g.student_id }}</code> ｜ 创建者：{{ g.creator_name or '—' }}</p>
+            <div class="ops">
+                {% if g.banned %}
+                <form method="POST" action="/team/{{ tid }}/guests/{{ g.id }}/unban" style="display:inline">
+                <button class="btn-small">✅ 解除封禁</button></form>
+                {% else %}
+                <form method="POST" action="/team/{{ tid }}/guests/{{ g.id }}/ban" style="display:inline"
+                onsubmit="return confirm('封禁「{{ g.name }}」？')"><button class="btn-small">🚫 封禁</button></form>
+                {% endif %}
+                <form method="POST" action="/team/{{ tid }}/guests/{{ g.id }}/del" style="display:inline"
+                onsubmit="return confirm('删除「{{ g.name }}」的账号？不可恢复')">
+                <button class="btn-small" style="background:#e53935;color:#fff">🗑️ 删除账号</button></form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card section">
+        <h3>⚠️ 解散团队</h3>
+        {% if is_owner %}
+        <form method="POST" action="/team/{{ tid }}/disband" onsubmit="return confirm('确定解散「{{ t.name }}」？\n团队内容会转为公开，不会删除。')">
+        <button class="btn-small" style="background:#e53935;color:#fff">🗑️ 解散团队</button></form>
+        {% else %}<p class="hint">仅创建者或主管理员可解散团队</p>{% endif %}
+    </div>
+
+    <div class="card section">
+        <h3>规则说明</h3>
+        <ul class="hint">
+            <li>加入团队需提交申请，由创建者或团队管理员审核</li>
+            <li>每个团队最多 1 名创建者 + {{ max_admins }} 名团队管理员</li>
+            <li>创建者可设置或撤除团队管理员，可移除包括团队管理员在内的所有成员</li>
+            <li>团队管理员可处理资料、讨论、加入申请，可移除普通成员，但<b>不能解散团队</b></li>
+            <li>团队管理员之间不能互相移除；创建者不能被移除</li>
+        </ul>
+    </div>
+    {% endif %}
+</div>
+
+{# ===== TEAM_REVIEW_UI_V1：批量审核确认弹窗 ===== #}
+<div id="rvMask" class="mask" style="display:none" onclick="rvHide()">
+    <div class="mask-box" onclick="event.stopPropagation()">
+        <h3 id="rvTitle">批量审核</h3>
+        <p class="hint" id="rvHint"></p>
+        <p id="rvRejectWarn" class="warn-text" style="display:none">即将<b>删除</b>选中的内容及其关联记录，不可撤销。</p>
+        <p>即将处理以下 <b id="rvCount">0</b> 条：</p>
+        <div class="bd-list" id="rvList"></div>
+        <form method="POST" id="rvForm" action="/admin/moderate_batch">
+            <input type="hidden" name="action" id="rvAction" value="pass">
+            <input name="reason" id="rvReason" placeholder="处理原因（可选，便于留痕）" style="display:none">
+            <div class="mask-ops">
+                <button type="button" onclick="rvHide()">取消</button>
+                <button type="submit" class="primary" id="rvSubmit">确认</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function rvBoxes(cls){ return Array.prototype.slice.call(document.querySelectorAll('.' + cls)); }
+function rvSelected(cls){ return rvBoxes(cls).filter(function(b){ return b.checked; }); }
+function rvNames(cls){
+    return rvSelected(cls).map(function(b){
+        var row = b.closest('.question');
+        var t = row ? row.querySelector('.q-head b') : null;
+        return {id: b.value, name: t ? t.textContent.trim() : ('#' + b.value)};
+    });
+}
+function rvUpdCount(cls, countId, allId){
+    var n = rvSelected(cls).length;
+    var el = document.getElementById(countId);
+    if(el) el.textContent = '已选 ' + n + ' 条';
+    var all = document.getElementById(allId);
+    var boxes = rvBoxes(cls);
+    if(all) all.checked = boxes.length > 0 && boxes.every(function(b){ return b.checked; });
+}
+function rvToggleAll(src, cls){
+    rvBoxes(cls).forEach(function(b){ b.checked = src.checked; });
+    var pairs = {qChkAll:['qchk','qSelCount'], pChkAll:['pchk','pSelCount']};
+    Object.keys(pairs).forEach(function(k){
+        if(k === src.id) return;
+        var other = document.getElementById(k);
+        if(other){ other.checked = false; }
+        rvUpdCount(pairs[k][0], pairs[k][1], k);
+    });
+    rvUpdCount(cls, cls === 'qchk' ? 'qSelCount' : 'pSelCount', src.id);
+}
+function rvToggleInv(cls){
+    rvBoxes(cls).forEach(function(b){ b.checked = !b.checked; });
+    rvUpdCount(cls, cls === 'qchk' ? 'qSelCount' : 'pSelCount', cls === 'qchk' ? 'qChkAll' : 'pChkAll');
+}
+function rvAskBatch(kind, act){
+    var cls = kind === 'q' ? 'qchk' : 'pchk';
+    var items = rvNames(cls);
+    if(items.length === 0){ alert('请先勾选要审核的' + (kind === 'q' ? '题目' : '试卷')); return; }
+    var noun = kind === 'q' ? '道题目' : '套试卷';
+    var form = document.getElementById('rvForm');
+    form.action = '/team/{{ tid }}/' + (kind === 'q' ? 'questions' : 'papers') + '_review_batch';
+    document.getElementById('rvAction').value = act;
+    document.getElementById('rvTitle').textContent = (act === 'reject' ? '批量驳回' : '批量通过') + (kind === 'q' ? '题目' : '试卷');
+    document.getElementById('rvHint').textContent = act === 'pass'
+        ? ('通过后团队成员即可使用这些' + noun + '。') : '';
+    document.getElementById('rvRejectWarn').style.display = act === 'reject' ? '' : 'none';
+    document.getElementById('rvReason').style.display = act === 'reject' ? '' : 'none';
+    var nameKey = kind === 'q' ? 'qids' : 'pids';
+    Array.prototype.slice.call(form.querySelectorAll('input[type=hidden][name!="action"]')).forEach(function(n){ n.remove(); });
+    items.forEach(function(it){
+        var h = document.createElement('input');
+        h.type = 'hidden'; h.name = nameKey; h.value = it.id; form.appendChild(h);
+    });
+    document.getElementById('rvCount').textContent = items.length;
+    var list = document.getElementById('rvList');
+    list.innerHTML = '';
+    items.slice(0, 30).forEach(function(it){
+        var d = document.createElement('div');
+        d.className = 'bd-item'; d.textContent = '• ' + it.name; list.appendChild(d);
+    });
+    if(items.length > 30){
+        var m = document.createElement('div');
+        m.className = 'bd-item'; m.textContent = '… 等共 ' + items.length + ' 条'; list.appendChild(m);
+    }
+    document.getElementById('rvMask').style.display = 'flex';
+}
+function rvHide(){ document.getElementById('rvMask').style.display = 'none'; }
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body></html>

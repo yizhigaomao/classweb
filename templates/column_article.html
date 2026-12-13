@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ art.title or '专栏文章' }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.art-wrap{max-width:820px;margin:0 auto}
+.art-card{background:var(--card,#fff);border-radius:12px;padding:24px 26px;box-shadow:0 2px 10px rgba(0,0,0,.07);border-top:4px solid #f0a020;min-width:0;overflow-wrap:anywhere}
+.art-card h1{margin:0 0 8px;font-size:22px;overflow-wrap:anywhere}
+.art-meta{font-size:12px;color:#999;display:flex;gap:14px;flex-wrap:wrap;border-bottom:1px dashed #e6e6e6;padding-bottom:10px;margin-bottom:16px}
+.art-body{font-size:15px;line-height:1.9;color:#333;word-break:break-word;overflow-wrap:anywhere;white-space:normal;max-width:100%}
+.art-body p{margin:0 0 10px}
+.col-img{max-width:100%;border-radius:8px;margin:10px 0;border:1px solid #eee;display:block}
+.art-nav{display:flex;justify-content:space-between;gap:12px;margin-top:16px;font-size:13px}
+.art-nav a{color:#8a5a24;text-decoration:none}
+.art-nav a:hover{color:#c2410c}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container art-wrap">
+    <p style="margin:0 0 10px;font-size:13px">
+        📰 <a href="/columns/{{ col.id }}" style="color:#8a5a24">{{ col.title }}</a>
+        ｜ 👥 {{ team.name if team else '' }} ｜ 🔒 仅团队内部可见
+    </p>
+
+    <div class="art-card">
+        <h1>{{ art.title or '（无标题）' }}</h1>
+        <div class="art-meta">
+            {% include '_copy_buttons.html' %}
+            <span>👤 {{ author_name }}</span>
+            <span>🕒 {{ art.created_at[:16] if art.created_at else '' }}</span>
+            {% if art.updated_at and art.created_at and art.updated_at != art.created_at %}
+            <span>✏️ 编辑于 {{ art.updated_at[:16] }}</span>{% endif %}
+            {% if can_edit %}
+            <a href="/columns/{{ col.id }}/article/{{ art.id }}/edit" class="btn-small">编辑</a>
+            <form method="POST" action="/columns/{{ col.id }}/article/{{ art.id }}/delete" style="display:inline"
+                  onsubmit="return confirm('确定删除这篇文章？')">
+                <button type="submit" class="btn-small reject">删除</button>
+            </form>
+            {% endif %}
+        </div>
+        <div class="art-body">{{ content_html }}</div>
+    </div>
+
+    <div class="art-nav">
+        <div>{% if prev %}← <a href="/columns/{{ col.id }}/article/{{ prev.id }}">{{ prev.title or '上一篇' }}</a>{% endif %}</div>
+        <div>{% if next %}<a href="/columns/{{ col.id }}/article/{{ next.id }}">{{ next.title or '下一篇' }}</a> →{% endif %}</div>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

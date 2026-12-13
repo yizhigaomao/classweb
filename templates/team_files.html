@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>内部资料 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>📁 {{ t.name }} · 内部资料</h1><a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<h3>⬆️ 上传到本团队</h3>
+<p class="hint">在这里上传的文件<b>自动归属本团队</b>，只有团队成员可见，不会出现在公开资料区。</p>
+</div>
+
+{% include '_upload_block.html' %}
+
+<div class="card section">
+<h3>📂 团队资料（{{ rows|length }}）</h3>
+</div>
+
+{% for f in rows %}
+<div class="card section">
+<b>{{ f.orig_name or f.filename }}</b>
+<span class="tag">{{ f.subject or '未分类' }}</span>
+<p class="hint">{{ f.uploader }} ｜ {{ f.time }}</p>
+<div class="ops">
+<a class="btn-small primary" href="/download/{{ f.id }}">⬇ 下载</a>
+{% if can_manage %}
+<form method="POST" action="/team/{{ tid }}/files/delete/{{ f.id }}" style="display:inline"
+onsubmit="return confirm('删除该资料？')"><button class="btn-small">🗑️ 删除</button></form>
+{% endif %}
+</div>
+</div>
+{% else %}
+<div class="card section"><p class="empty">还没有内部资料</p></div>
+{% endfor %}
+</div>
+</body></html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>补充说明 - {{ p.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style>
+.note-box{padding:10px 12px;margin:8px 0}
+.qrow{border-bottom:1px dashed #ddd;padding:10px 0}
+.qrow textarea{width:100%;min-height:52px;font-size:14px;padding:6px}
+.qmini{font-size:13px;color:#555;margin-bottom:4px;line-height:1.5}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>📌 补充说明 - {{ p.title }}</h1>
+        <a href="/paper/{{ p.id }}" class="btn-small">← 返回试卷</a>
+    </div>
+
+    <div class="note-box">
+        💡 卷子发布后也能补充说明。适合更正笔误、给出提示、统一要求等。<br>
+        保存后学生刷新答题页即可看到，不需要重新发布试卷。
+    </div>
+
+    <form method="post">
+        <div class="card section">
+            <h2>全卷说明</h2>
+            <p class="hint">对整份卷子的统一说明，显示在答题页顶部。可留空。</p>
+            <textarea name="paper_note" placeholder="例如：第5题图中 AB 实为 9，请以图为准作答。">{{ p.note or '' }}</textarea>
+        </div>
+
+        <div class="card section">
+            <h2>逐题补充说明</h2>
+            <p class="hint">只写需要补充的题，留空即不显示。</p>
+            {% for pr in problems %}
+            <div class="qrow">
+                <div class="qmini">
+                    <b>第 {{ loop.index }} 题</b>
+                    <span class="tag qtype-{{ pr.qtype }}">{{ qtypes[pr.qtype] }}</span>
+                    <span class="score-tag">{{ pr.score }} 分</span>
+                    ｜ {{ pr.title }}
+                </div>
+                <div class="qmini" style="color:#777">{{ pr.content[:120] }}{% if pr.content|length > 120 %}…{% endif %}</div>
+                <textarea name="note_{{ pr.id }}" placeholder="对本题的补充说明，如：题干中「……”应为“……”">{{ pr.note or '' }}</textarea>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="margin:16px 0">
+            <button type="submit" class="btn primary">💾 保存补充说明</button>
+            <a href="/paper/{{ p.id }}" class="btn-small">取消</a>
+        </div>
+    </form>
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

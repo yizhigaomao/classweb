@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ col.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.col-head{background:var(--card,#fff);border-radius:12px;padding:20px 22px;box-shadow:0 2px 10px rgba(0,0,0,.07);border-left:5px solid #f0a020;margin-bottom:16px}
+.col-head h1{margin:0 0 6px;font-size:22px;color:#8a5a24}
+.col-head .intro{color:#666;font-size:14px;line-height:1.7;margin:0 0 10px;white-space:pre-wrap}
+.art-item{background:var(--card,#fff);border-radius:10px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 6px rgba(0,0,0,.06)}
+.art-item h3{margin:0 0 6px;font-size:16px}
+.art-item h3 a{color:#333;text-decoration:none}
+.art-item h3 a:hover{color:#c2410c}
+.art-excerpt{color:#777;font-size:13px;line-height:1.6;margin:4px 0 8px}
+.art-meta{font-size:12px;color:#999;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.mode-tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;background:#fff4e0;color:#a2601b;border:1px solid #f3d9a8}
+.mode-tag.m-member{background:#e6f7ea;color:#2d7a45;border-color:#bfe5c8}
+.mode-tag.m-specific{background:#e8f0fe;color:#3a5fa8;border-color:#c7d9f5}
+.writers{font-size:12px;color:#666;margin-top:8px;padding-top:8px;border-top:1px dashed #e3e3e3}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="col-head">
+        <h1>📰 {{ col.title }}</h1>
+        {% if col.intro %}<div class="intro">{{ col.intro }}</div>{% endif %}
+        <div class="art-meta">
+            {% if col.team_id %}<span>👥 {{ team.name if team else '—' }}</span>
+            <span>🔒 仅团队内部可见</span>{% else %}<span>🌐 公共区</span>
+            <span>👀 所有人可见（仅主管理员可发文）</span>{% endif %}
+            <span class="mode-tag m-{{ col.write_mode }}">{% for k,n in write_modes %}{% if k==col.write_mode %}{{ n }}{% endif %}{% endfor %}</span>
+            <span>🕒 创建于 {{ col.created_at[:16] if col.created_at else '—' }}</span>
+        </div>
+        {% if col.write_mode=='specific' and writers %}
+        <div class="writers">✍️ 可写成员：{% for w in writers %}{{ w.uname }}{% if not loop.last %}、{% endif %}{% endfor %}</div>
+        {% endif %}
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            {% if can_write %}<a href="/columns/{{ col.id }}/article/new" class="btn primary">✍️ 写文章</a>{% endif %}
+            {% if can_manage %}<a href="/columns/{{ col.id }}/edit" class="btn-small">⚙️ 专栏设置</a>
+            <form method="POST" action="/columns/{{ col.id }}/delete" style="display:inline"
+                  onsubmit="return confirm('确定删除整个专栏？里面的所有文章和配图都会一并删除，不可恢复！')">
+              <button type="submit" class="btn-small reject">🗑 删除专栏</button>
+            </form>{% endif %}
+            <a href="/columns" class="btn-small">← 全部专栏</a>
+        </div>
+        {% if not can_write %}
+        <p class="muted" style="font-size:13px;margin:10px 0 0;color:#a2601b">你没有在本专栏发表文章的权限（当前设置为「{% for k,n in write_modes %}{% if k==col.write_mode %}{{ n }}{% endif %}{% endfor %}」）。</p>
+        {% endif %}
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% for a in arts %}
+    <div class="art-item">
+        <h3><a href="/columns/{{ col.id }}/article/{{ a.id }}">{{ a.title or ('（无标题）' ) }}</a></h3>
+        <div class="art-excerpt">{{ a.content[:150] }}{% if a.content|length > 150 %}...{% endif %}</div>
+        <div class="art-meta">
+            <span>👤 {{ a.author_name or '—' }}</span>
+            <span>🕒 {{ (a.updated_at or a.created_at)[:16] }}</span>
+            {% if a.updated_at and a.created_at and a.updated_at != a.created_at %}<span>（已编辑）</span>{% endif %}
+            {% if can_manage or a.author_id==current_user.id %}
+            <a href="/columns/{{ col.id }}/article/{{ a.id }}/edit" class="btn-small">编辑</a>
+            <form method="POST" action="/columns/{{ col.id }}/article/{{ a.id }}/delete" style="display:inline"
+                  onsubmit="return confirm('确定删除这篇文章？')">
+                <button type="submit" class="btn-small reject">删除</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:34px">
+        <p style="font-size:36px;margin:0">📝</p>
+        <p class="empty" style="margin-top:6px">这个专栏还没有文章。{% if can_write %}点上面「写文章」开个头吧。{% endif %}</p>
+    </div>
+    {% endfor %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

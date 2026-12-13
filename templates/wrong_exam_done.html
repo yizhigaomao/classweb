@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>考前复习结果</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>📊 复习结果</h1>
+        <a href="/wrong/exam" class="btn-small">🎲 再抽一轮</a>
+        <a href="/wrong_book" class="btn-small">← 错题本</a>
+    </div>
+
+    <div class="card section">
+        <h3>得分率 {{ rate }}%</h3>
+        <p>共 <b>{{ total }}</b> 道，答对 <b>{{ ok_cnt }}</b> 道
+            ｜ {% if mode == 'exam' %}考试模式{% else %}练习模式{% endif %}</p>
+        {% if not weak %}
+        <p class="empty">🎉 全部答对，这些错题你已经拿下了！</p>
+        {% endif %}
+    </div>
+
+    {% if weak %}
+    <div class="card section">
+        <h3>❌ 还需加强（{{ weak|length }} 道）</h3>
+        <p class="hint">这些题已累加错误次数，下一轮抽中概率会自动升高。</p>
+        {% for i in weak %}
+        <div class="card" style="margin:8px 0;padding:10px;border-left:3px solid #e53935">
+            <b>{{ loop.index }}. {{ i.w.title }}</b>
+            <span class="tag qtype-{{ i.w.qtype }}">{{ qtypes[i.w.qtype] }}</span>
+            <p class="hint">你的答案：{{ i.ua or '（未作答）' }} ｜ 累计错 {{ i.w.wrong_count or 1 }} 次</p>
+            <div class="ops">
+                <a class="btn-small" href="/wrong/{{ i.w.id }}/redo">🔁 单独重做</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card section">
+        <h3>逐题明细</h3>
+        <table class="q-table small">
+            <tr><th>#</th><th>题目</th><th>你的答案</th><th>结果</th></tr>
+            {% for i in items %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ i.w.title }}
+                    {% if i.w.mastered %}<span class="tag" style="background:#e8f5e9;color:#2e7d32">已掌握</span>{% endif %}
+                </td>
+                <td>{{ i.ua or '—' }}</td>
+                <td>{% if i.ok %}<b style="color:#43a047">✅</b>{% else %}<b style="color:#e53935">❌</b>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

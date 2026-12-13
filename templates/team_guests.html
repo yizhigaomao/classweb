@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>临时成员 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>🎫 {{ t.name }} · 无账号团队成员</h1>
+<a href="/team/{{ tid }}/members" class="btn-small">👥 正式成员</a>
+<a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<h3>➕ 创建临时成员</h3>
+<p class="hint">给他起个名字并设密码，系统自动生成登录账号。ta 只能看到本团队页面，不进排行榜、没有个人主页。</p>
+<form method="POST">
+<p>用户名（显示名）<br><input name="guest_name" class="answer-input" placeholder="如：旁听生小李" required style="max-width:260px"></p>
+<p>密码<br><input name="guest_pwd" class="answer-input" placeholder="至少 4 位" required style="max-width:260px"></p>
+<button class="btn primary">创建</button>
+</form>
+</div>
+
+<div class="card section">
+<h3>临时成员列表（{{ rows|length }}）</h3>
+{% for g in rows %}
+<div class="card section">
+<b>{{ g.name }}</b>
+{% if g.banned %}<span class="tag" style="background:#ffebee;color:#c62828">已封禁</span>{% endif %}
+<span class="tag" style="background:#e8f5e9;color:#2e7d32">临时成员</span>
+<p class="hint">登录账号：<code>{{ g.student_id }}</code> ｜ 创建者：{{ g.creator_name or '—' }}</p>
+<div class="ops">
+{% if g.banned %}
+<form method="POST" action="/team/{{ tid }}/guests/{{ g.id }}/unban" style="display:inline">
+<button class="btn-small">✅ 解除封禁</button></form>
+{% else %}
+<form method="POST" action="/team/{{ tid }}/guests/{{ g.id }}/ban" style="display:inline"
+onsubmit="return confirm('封禁「{{ g.name }}」？ta 将无法登录')">
+<button class="btn-small">🚫 封禁</button></form>
+{% endif %}
+<form method="POST" action="/team/{{ tid }}/guests/{{ g.id }}/del" style="display:inline"
+onsubmit="return confirm('删除「{{ g.name }}」的账号？不可恢复')">
+<button class="btn-small" style="background:#e53935;color:#fff">🗑️ 删除账号</button></form>
+</div>
+</div>
+{% else %}
+<div class="card section"><p class="empty">还没有临时成员</p></div>
+{% endfor %}
+</div>
+
+<div class="card section">
+<h3>说明</h3>
+<ul class="hint">
+<li>临时成员登录后直接进入本团队，无法访问题库、排行榜、个人主页等站内外任何其他页面</li>
+<li>ta 不计入估值排行榜</li>
+<li>主管理员、团队创建者、创建该成员的管理员可封禁或删除</li>
+</ul>
+</div>
+</div>
+</body></html>

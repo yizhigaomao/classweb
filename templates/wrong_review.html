@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>今日复习 - 错题本</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>
+.ebb-dots{display:inline-flex;gap:3px}
+.ebb-dot{width:12px;height:12px;border-radius:50%;background:#e0e0e0;display:inline-block}
+.ebb-dot.on{background:#43a047}
+.plan{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.plan-day{border:1px solid #ddd;border-radius:6px;padding:6px 10px;text-align:center;min-width:66px;background:#fafafa}
+.plan-day b{display:block;font-size:18px}
+.plan-day.hot{background:#e8f5e9;border-color:#43a047}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>🔔 今日复习</h1>
+        <a href="/wrong_book" class="btn-small">← 错题本</a>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <h3>艾宾浩斯遗忘曲线</h3>
+        <p class="hint">
+            答对一次进入下一阶段，间隔逐步拉长：
+            {% for d in ebb_intervals %}{{ d }}天{% if not loop.last %} → {% endif %}{% endfor %}。
+            走完全部 <b>{{ ebb_total }}</b> 个阶段即标记「已掌握」，<b>记录永久保留</b>、不会删除。<br>
+            中途答错则<b>阶段归零</b>，明天重新开始复习。
+        </p>
+    </div>
+
+    {% if rows %}
+    <div class="card section" style="border-left:4px solid #43a047;background:#e8f5e9">
+        <b>今天该复习 {{ rows|length }} 道</b>
+        <p class="hint">
+            已按<b>优先级</b>排序：错误次数多、逾期久、阶段低的排最前。
+            点开始进入连续复习，答完自动跳<b>下一个最该复习的</b>。
+        </p>
+        <a class="btn primary" href="/wrong/{{ rows[0].id }}/redo?from=review">▶ 从最该复习的开始</a>
+        <a class="btn-small" href="/wrong/exam">🎯 考前复习</a>
+    </div>
+
+    <div class="card section">
+        <h3>今日清单</h3>
+        {% for w in scored %}
+        <div class="card" style="margin:8px 0;padding:10px">
+            <b>{{ loop.index }}. {{ w.row.title }}</b>
+            <span class="tag qtype-{{ w.row.qtype }}">{{ qtypes[w.row.qtype] }}</span>
+            {% if w.row.subject %}<span class="tag">{{ w.row.subject }}</span>{% endif %}
+            <div class="ebb-bar">
+                <span class="ebb-dots">
+                    {% for i in range(ebb_total) %}
+                    <i class="ebb-dot {% if w.row.stage|int > i %}on{% endif %}"></i>
+                    {% endfor %}
+                </span>
+                <span class="hint">阶段 {{ w.row.stage|int }}/{{ ebb_total }}
+                    ｜ 原定 {{ w.row.next_review or '今天' }}</span>
+            </div>
+            <p class="hint">优先度 {{ w.pri }}（错 {{ w.row.wrong_count or 1 }} 次、阶段 {{ w.row.stage|int }}/{{ ebb_total }}{% if w.row.next_review %}、{{ w.row.next_review }}到期{% endif %}）</p>
+            <div class="ops">
+                <a class="btn-small primary" href="/wrong/{{ w.id }}/redo?from=review">▶ 开始</a>
+                <a class="btn-small" href="/wrong/{{ w.row.id }}/redo">单题重做</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card section">
+        <p class="empty">🎉 今天没有到期要复习的题目，明天再来！</p>
+        <p class="hint">错题本里共 {{ total }} 道待复习题，还没到各自的复习日。</p>
+    </div>
+    {% endif %}
+
+    <div class="card section">
+        <h3>未来 7 天复习计划</h3>
+        <div class="plan">
+            {% for d in plan %}
+            <div class="plan-day {% if d.count %}hot{% endif %}">
+                <b>{{ d.count }}</b>
+                <span class="hint">{{ d.date[5:] }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="hint">数字为当天到期题数。答对会推后、答错会提前，计划会动态调整。</p>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

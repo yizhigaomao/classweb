@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>内部讨论 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header">
+<h1>💬 {{ t.name }} · 内部讨论</h1>
+<a class="btn primary" href="/team/{{ tid }}/forum/new">✍️ 发帖</a>
+<a href="/team/{{ tid }}" class="btn-small">← 团队主页</a>
+</div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<p class="hint">🔒 这里的帖子只有团队成员可见，不会出现在公共讨论区。</p>
+</div>
+
+{% for p in posts %}
+<div class="card section">
+<h3><a href="/post/{{ p.id }}">{{ p.title }}</a></h3>
+<p class="hint">{{ p.author_name }} ｜ {{ p.created_at }} ｜ {{ p.comment_count }} 条评论</p>
+</div>
+{% else %}
+<div class="card section"><p class="empty">还没有内部讨论</p></div>
+{% endfor %}
+</div>
+{% include '_mathjax.html' %}
+</body></html>

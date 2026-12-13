@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>更多功能</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.more-hero{border-radius:12px;padding:16px 20px;margin-bottom:16px;
+  background:linear-gradient(135deg,#eef4ff,#f5f0ff);border:1px solid rgba(79,124,247,.18);}
+.more-hero h1{margin:0 0 5px;color:#1a4fa0;font-size:21px;}
+.more-hero p{margin:0;color:#66708a;font-size:13.5px;line-height:1.7;}
+.more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;margin-top:12px}
+.more-card{display:flex;align-items:flex-start;gap:11px;padding:14px 15px;
+  border:1px solid var(--ui-line,#e3e8f0);border-radius:10px;background:#fff;
+  text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s,border-color .15s;}
+.more-card:hover{transform:translateY(-2px);border-color:rgba(79,124,247,.45);
+  box-shadow:0 6px 18px rgba(79,124,247,.14);}
+.more-ico{font-size:24px;line-height:1.2;flex:none;width:34px;text-align:center;}
+.more-txt b{display:block;font-size:14.5px;color:#2b3450;margin-bottom:3px;}
+.more-txt span{font-size:12.5px;color:#8790a3;line-height:1.55;display:block;}
+.more-sec h2{font-size:16px;margin:0 0 4px;color:#2b3450;display:flex;align-items:center;gap:7px;}
+.more-admin{background:linear-gradient(180deg,#fffaf5,#fff);border-color:#f0dcc4;}
+.more-admin h2{color:#9a5b16;}
+.more-none{padding:26px;text-align:center;color:#98a0b0;font-size:13.5px;}
+.more-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;
+  background:#fff1e2;color:#a05a12;margin-left:6px;font-weight:500;}
+</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="wrap">
+    <div class="more-hero">
+        <h1>🧰 更多功能</h1>
+        <p>这里收纳了主导航栏之外的全部入口。点开即可使用，和从原来的位置进入完全一样。</p>
+    </div>
+
+    {% for g in groups %}
+    {% set list = items|selectattr('group','equalto',g)|list %}
+    {% if list %}
+    <div class="card more-sec {% if g=='管理功能' %}more-admin{% endif %}" style="margin-bottom:16px">
+        <h2>{% if g=='管理功能' %}🔒{% else %}🛠️{% endif %} {{ g }}
+            {% if g=='管理功能' %}<span class="more-badge">仅管理员可见</span>{% endif %}
+        </h2>
+        <div class="more-grid">
+            {% for it in list %}
+            <a class="more-card" href="{{ it.href }}">
+                <div class="more-ico">{{ it.icon }}</div>
+                <div class="more-txt"><b>{{ it.name }}</b><span>{{ it.desc }}</span></div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+<script src="/static/theme.js"></script>
+</body>
+</html>

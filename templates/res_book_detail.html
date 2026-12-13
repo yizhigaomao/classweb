@@ -1,0 +1,42 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>错题本 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.res-tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:4px;padding:1px 7px;font-size:12px;margin-right:5px}
+.res-code{font-family:Consolas,monospace;background:#1f2430;color:#a5f3fc;padding:2px 7px;border-radius:4px;letter-spacing:1px}
+.res-q{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fff}
+.res-q .stem{font-weight:600;margin-bottom:6px}
+.res-q .ans{color:#15803d;font-size:13px;margin-top:6px}
+.res-q .exp{color:#6b7280;font-size:13px;margin-top:3px}
+.res-q .chk{display:block;font-size:14px;margin:3px 0}
+.res-thumb{width:110px;max-height:80px;object-fit:cover;border-radius:6px;border:1px solid #ddd}
+.res-img{max-width:100%;max-height:340px;border-radius:6px;margin:6px 0}
+pre.fmt{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.55}
+.ok{color:#15803d;font-weight:700} .bad{color:#dc2626;font-weight:700}
+</style><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container">
+
+<div class="header"><h1>📕 {{ b.name }}</h1><a class="btn-small" href="/res/books">← 我的错题本</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+<div class="ops" style="margin-bottom:10px"><a class="btn-small primary" href="/res/book/{{ b.id }}/redo">🔁 重练未掌握</a></div>
+{% for it in items %}
+<div class="res-q">
+  <div class="stem">{{ loop.index }}. [{{ qtypes[it.q.qtype] or '题目' }}] {{ it.q.stem }}
+    {% if it.mastered %}<span class="ok">✔ 已掌握</span>{% endif %}</div>
+  {% for o in it.q.opts %}<div>{{ o }}</div>{% endfor %}
+  {% if it.user_answer %}<div class="hint">当时答案：{{ it.user_answer }}</div>{% endif %}
+  <div class="ans">✅ 答案：{{ it.q.answer or '—' }}</div>
+  {% if it.q.explanation or exp_img_urls(it.q) %}<div class="exp">📖 解析：{{ it.q.explanation }}{{ exp_imgs(exp_img_urls(it.q)) }}</div>{% endif %}
+  <p class="hint">来源 {{ it.q.paper_code or '试卷' }} ｜ 重练 {{ it.redo_count }} 次 ｜ {{ it.added_at }}</p>
+  <div class="ops">
+    <form method="POST" action="/res/book/{{ b.id }}/item/{{ it.id }}/master" style="display:inline"><button class="btn-small">{% if it.mastered %}↩️ 标为未掌握{% else %}✔ 标记掌握{% endif %}</button></form>
+    <form method="POST" action="/res/book/{{ b.id }}/item/{{ it.id }}/remove" style="display:inline"><button class="btn-small">🗑 移除</button></form>
+  </div>
+</div>
+{% else %}<div class="card section"><p class="empty">这本还是空的。去试卷预览页「⭐ 收藏整卷」，或做题后收藏错题。</p></div>{% endfor %}
+</div>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

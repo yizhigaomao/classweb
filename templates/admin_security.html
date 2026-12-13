@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>安全中心</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>🛡️ 安全中心</h1></div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <h3>📊 服务器状态 <span id="srv-tick" class="hint" style="font-weight:400">每 5 秒自动刷新</span></h3>
+        <div id="srv-box">
+            <table class="q-table small">
+                <tr>
+                    <th>CPU 利用率</th>
+                    <td id="s-cpu">{{ ('%.1f'|format(srv.cpu)) ~ '%' if srv.cpu is not none else '—' }}</td>
+                    <th>内存占用</th>
+                    <td id="s-mem">{{ ('%.1f'|format(srv.mem)) ~ '%' if srv.mem is not none else '—' }}</td>
+                </tr>
+                <tr>
+                    <th>在线人数</th>
+                    <td id="s-online"><b>{{ srv.online_users }}</b> 人
+                        <span class="hint">（未登录访客 {{ srv.online_guests }}）</span></td>
+                    <th>运行时间</th>
+                    <td id="s-up">{{ srv.uptime_str }}</td>
+                </tr>
+                <tr>
+                    <th>累计请求</th>
+                    <td id="s-total">{{ srv.req_total }}</td>
+                    <th>近 1 分钟 / 5 分钟</th>
+                    <td id="s-req">{{ srv.req_1m }} / {{ srv.req_5m }}</td>
+                </tr>
+                <tr>
+                    <th>当前 QPS</th>
+                    <td id="s-qps">{{ srv.qps }}</td>
+                    <th>统计口径</th>
+                    <td class="hint">在线 = 近 {{ srv.window }} 分钟内有请求</td>
+                </tr>
+            </table>
+            <div id="s-names" class="hint">{% if srv.online_names %}在线用户：{{ srv.online_names|join('、') }}{% else %}当前无登录用户在线{% endif %}</div>
+            {% if not srv.psutil %}<p class="hint" style="color:#c62828">⚠️ 未安装 psutil，CPU / 内存 无法显示。在命令行执行 <code>pip install psutil</code> 后重启即可。</p>{% endif %}
+        </div>
+    </div>
+
+    <div class="card section">
+        <h3>当前防护策略</h3>
+        <ul class="tips">
+            <li>同一设备对同一账号，连续密码错误 <b>{{ cfg.fail_limit }}</b> 次 → 锁定 <b>{{ cfg.lock_sec // 60 }}</b> 分钟</li>
+            <li>同一设备累计尝试 <b>{{ cfg.scan_limit }}</b> 个不同账号 → 锁定该设备 <b>{{ cfg.lock_sec // 60 }}</b> 分钟（防扫号）</li>
+            <li>单 IP 每分钟超过 <b>{{ cfg.req_max }}</b> 次请求，或 10 秒内超过 <b>{{ cfg.burst_max }}</b> 次 → 封禁 <b>{{ cfg.ddos_sec // 60 }}</b> 分钟（防刷 / DDoS）</li>
+        </ul>
+        <p class="hint">限制状态保存在内存中，重启服务后自动清零。</p>
+    </div>
+
+    <div class="card section" id="guard">
+        <h3>🔐 异地登录封控（{{ guards|length }} 条待处理）</h3>
+        {% if netcfg.geo_guard != '1' %}
+        <p class="hint">异地登录封控<b>当前未开启</b>。开启后，同一账号换 IP（或按判定方式换设备）登录会被临时封控，需在此放行。</p>
+        {% else %}
+        <p class="hint">已开启：账号换位置登录会被拦下并出现在这里。点「放行」会把这台设备<b>加进信任列表</b>（原有设备仍在册，可多设备并存）。</p>
+        {% endif %}
+        <table class="q-table small">
+            <tr><th>账号</th><th>常用位置</th><th>本次位置</th><th>变化</th><th>时间</th><th>操作</th></tr>
+            {% for g in guards %}
+            <tr>
+                <td>{{ g.user_name or g.student_id }}<br><span class="hint">{{ g.student_id }}</span></td>
+                <td class="mono">{{ g.known_ip or '—' }}{% if g.known_mac and g.known_mac != 'unknown' %}<br><span class="hint">{{ g.known_mac }}</span>{% endif %}{% if g.known_devid %}<br><span class="hint">设备 {{ g.known_devid[:10] }}…</span>{% endif %}</td>
+                <td class="mono">{{ g.new_ip or '—' }}{% if g.new_mac and g.new_mac != 'unknown' %}<br><span class="hint">{{ g.new_mac }}</span>{% endif %}{% if g.new_devid %}<br><span class="hint">设备 {{ g.new_devid[:10] }}…</span>{% endif %}</td>
+                <td>{{ g.reason }}
+                    <br><span class="hint">已信任 {{ g.trusted_n or 0 }} 台</span></td>
+                <td>{{ g.created_at }}</td>
+                <td>
+                    <form method="POST" action="/admin/security/guard/handle" style="display:inline">
+                        <input type="hidden" name="id" value="{{ g.id }}">
+                        <input type="hidden" name="action" value="approve">
+                        <button class="btn-small">✅ 放行（信任这台）</button>
+                    </form>
+                    <form method="POST" action="/admin/security/guard/handle" style="display:inline">
+                        <input type="hidden" name="id" value="{{ g.id }}">
+                        <input type="hidden" name="action" value="reject">
+                        <button class="btn-small reject">拒绝</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty">暂无待处理的封控申请</td></tr>
+            {% endfor %}
+        </table>
+        {% if done_guards %}
+        <details style="margin-top:8px">
+            <summary class="hint">最近已处理（{{ done_guards|length }} 条）</summary>
+            <table class="q-table small">
+                <tr><th>账号</th><th>本次位置</th><th>结果</th><th>处理人</th><th>时间</th></tr>
+                {% for g in done_guards %}
+                <tr>
+                    <td>{{ g.user_name or g.student_id }}</td>
+                    <td class="mono">{{ g.new_ip or '—' }}</td>
+                    <td>{% if g.status == 'approved' %}✅ 已放行{% else %}❌ 已拒绝{% endif %}</td>
+                    <td>{{ g.handled_by or '—' }}</td>
+                    <td>{{ g.handled_at or g.created_at }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </details>
+        {% endif %}
+    </div>
+
+    <div class="card section" id="devices">
+        <h3>💻 信任设备（每个账号最多 {{ dev_max }} 台）</h3>
+        <p class="hint">一个账号可以同时信任多台设备 —— 家里的电脑、学校的机器、手机都能在册，<b>哪台都能直接登录</b>。
+            管理员「放行」是<b>往列表里加一台</b>，不会顶掉原来的。移除某台后，那台设备再登录会重新触发封控。</p>
+        <form method="GET" action="/admin/security" class="filter-bar">
+            <input type="hidden" name="_a" value="devices">
+            <label>按学号/姓名
+                <input type="text" name="q" value="{{ dev_q or '' }}" placeholder="留空看全部">
+            </label>
+            <button class="btn-small">搜索</button>
+        </form>
+        <table class="q-table small">
+            <tr><th>账号</th><th>已信任</th><th>操作</th></tr>
+            {% for d in dev_users %}
+            <tr>
+                <td>{{ d.name or d.student_id }} <span class="hint">{{ d.student_id }}</span></td>
+                <td><b>{{ d.n }}</b> 台</td>
+                <td><a class="btn-small" href="/admin/security?uid={{ d.uid }}#devices">查看/管理</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty">还没有任何账号登记可信设备（同学首次登录后会自动登记当前设备）</td></tr>
+            {% endfor %}
+        </table>
+
+        {% if dev_owner %}
+        <h4 style="margin-top:14px">👤 {{ dev_owner.name or dev_owner.student_id }}（{{ dev_owner.student_id }}）的设备</h4>
+        <table class="q-table small">
+            <tr><th>#</th><th>备注</th><th>设备码</th><th>MAC</th><th>登记 IP</th><th>来源</th><th>时间</th><th>操作</th></tr>
+            {% for d in dev_of %}
+            <tr>
+                <td>{{ d.id }}</td>
+                <td>
+                    <form method="POST" action="/admin/security/devices/label" style="display:inline">
+                        <input type="hidden" name="id" value="{{ d.id }}">
+                        <input type="text" name="label" value="{{ d.label or '' }}" placeholder="如：家里电脑" size="12">
+                        <button class="btn-small">改</button>
+                    </form>
+                </td>
+                <td class="mono">{{ d.dev_short or '—' }}</td>
+                <td class="mono">{{ d.mac or '—' }}</td>
+                <td class="mono">{{ d.ip or '—' }}</td>
+                <td>{{ d.created_by or '—' }}</td>
+                <td>{{ d.created_at }}</td>
+                <td>
+                    <form method="POST" action="/admin/security/devices/remove" style="display:inline"
+                          onsubmit="return confirm('移除后这台设备再登录会被封控，确定？')">
+                        <input type="hidden" name="id" value="{{ d.id }}">
+                        <button class="btn-small reject">移除</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        <form method="POST" action="/admin/security/devices/add" class="filter-bar" style="margin-top:8px">
+            <input type="hidden" name="student_id" value="{{ dev_owner.student_id }}">
+            <label>手动添加设备码 <input type="text" name="devid" placeholder="完整设备码" size="24"></label>
+            <label>或 MAC <input type="text" name="mac" placeholder="aa:bb:cc:dd:ee:ff" size="18"></label>
+            <label>备注 <input type="text" name="label" placeholder="选填" size="12"></label>
+            <button class="btn-small">添加</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="card section" id="ips">
+        <h3>🌐 信任 IP · 上网地点（每个账号最多 {{ ip_max }} 个）</h3>
+        <p class="hint">与"信任设备"分开管理：一个账号可同时信任<b>多个上网地点</b>。
+            异地封控被放行时是<b>新增一条</b>，原有地点一律不作废；管理员和本人都可以增删改。</p>
+        <form method="POST" action="/admin/security/ips/autofill" style="margin-bottom:8px"
+              onsubmit="return confirm('将为所有还没有信任地点的账号，按登录次数第一的 IP 自动补齐，确定？')">
+            <button class="btn-small">🔄 一键自动补齐（按登录次数第一的 IP）</button>
+        </form>
+        <table class="q-table small">
+            <tr><th>账号</th><th>已信任</th><th>操作</th></tr>
+            {% for d in ip_users %}
+            <tr>
+                <td>{{ d.name or d.student_id }} <span class="hint">{{ d.student_id }}</span></td>
+                <td><b>{{ d.n }}</b> 个</td>
+                <td><a class="btn-small" href="/admin/security?uid={{ d.uid }}#ips">查看/管理</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty">还没有账号登记信任地点（同学登录后会自动把最常用的地点记进来）</td></tr>
+            {% endfor %}
+        </table>
+
+        {% if ip_owner %}
+        <h4 style="margin-top:14px">👤 {{ ip_owner.name or ip_owner.student_id }}（{{ ip_owner.student_id }}）的信任地点</h4>
+        <table class="q-table small">
+            <tr><th>#</th><th>备注</th><th>IP</th><th>来源</th><th>时间</th><th>操作</th></tr>
+            {% for i in ip_of %}
+            <tr>
+                <td>{{ i.id }}</td>
+                <td>
+                    <form method="POST" action="/admin/security/ips/label" style="display:inline">
+                        <input type="hidden" name="id" value="{{ i.id }}">
+                        <input type="text" name="label" value="{{ i.label or '' }}" placeholder="如：家里" size="12">
+                        <button class="btn-small">改</button>
+                    </form>
+                </td>
+                <td class="mono">{{ i.ip or '—' }}</td>
+                <td>{{ i.created_by or '—' }}</td>
+                <td>{{ i.created_at }}</td>
+                <td>
+                    <form method="POST" action="/admin/security/ips/remove" style="display:inline"
+                          onsubmit="return confirm('移除后从该地点登录会重新触发封控，确定？')">
+                        <input type="hidden" name="id" value="{{ i.id }}">
+                        <button class="btn-small reject">移除</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        <form method="POST" action="/admin/security/ips/add" class="filter-bar" style="margin-top:8px">
+            <input type="hidden" name="student_id" value="{{ ip_owner.student_id }}">
+            <label>IP <input type="text" name="ip" placeholder="如 192.168.1.10" size="18"></label>
+            <label>备注 <input type="text" name="label" placeholder="选填" size="12"></label>
+            <button class="btn-small">添加</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="card section" id="acl">
+        <h3>🌐 网络准入：IP / MAC 名单</h3>
+        <form method="POST" action="/admin/security/netcfg" class="filter-bar">
+            <label>模式
+                <select name="acl_mode">
+                    <option value="black" {% if netcfg.acl_mode=='black' %}selected{% endif %}>黑名单（名单内禁止登录）</option>
+                    <option value="white" {% if netcfg.acl_mode=='white' %}selected{% endif %}>白名单（仅名单内可登录）</option>
+                </select>
+            </label>
+            <label>判定
+                <select name="bind_mode">
+                    <option value="ip" {% if netcfg.bind_mode=='ip' %}selected{% endif %}>仅 IP</option>
+                    <option value="mac" {% if netcfg.bind_mode=='mac' %}selected{% endif %}>仅 MAC（设备）</option>
+                    <option value="both" {% if netcfg.bind_mode=='both' %}selected{% endif %}>IP + MAC 双判定</option>
+                </select>
+            </label>
+            <label>IP 粒度
+                <select name="ip_seg">
+                    <option value="full" {% if netcfg.ip_seg=='full' %}selected{% endif %}>完整 IP</option>
+                    <option value="seg" {% if netcfg.ip_seg=='seg' %}selected{% endif %}>按网段（前三段）</option>
+                </select>
+            </label>
+            <label style="display:flex;align-items:center;gap:4px">
+                <input type="checkbox" name="geo_guard" value="1" {% if netcfg.geo_guard=='1' %}checked{% endif %}>异地登录封控
+            </label>
+            <label>异地判定
+                <select name="geo_bind">
+                    <option value="ip" {% if netcfg.geo_bind=='ip' %}selected{% endif %}>仅 IP（换网络就封）</option>
+                    <option value="device" {% if netcfg.geo_bind=='device' %}selected{% endif %}>仅设备码（换设备才封）</option>
+                    <option value="both" {% if netcfg.geo_bind=='both' %}selected{% endif %}>IP + 设备码（任一变就封）</option>
+                </select>
+            </label>
+            <label style="display:flex;align-items:center;gap:4px">
+                <input type="checkbox" name="dev_strict" value="1" {% if netcfg.dev_strict=='1' %}checked{% endif %}>设备码缺失也算异常
+            </label>
+            <button class="btn">保存设置</button>
+        </form>
+        <p class="hint">
+            当前：<b>{{ '白名单' if netcfg.acl_mode=='white' else '黑名单' }}</b> 模式 ·
+            判定方式 <b>{{ {'ip':'仅 IP','mac':'仅 MAC','both':'IP + MAC 双判定'}[netcfg.bind_mode] }}</b> ·
+            IP 粒度 <b>{{ '按网段' if netcfg.ip_seg=='seg' else '完整 IP' }}</b> ·
+            异地封控 <b>{{ '开启' if netcfg.geo_guard=='1' else '关闭' }}</b> ·
+            异地判定 <b>{{ {'ip':'仅 IP','device':'仅设备码','both':'IP + 设备码'}[netcfg.geo_bind] }}</b> ·
+            设备码缺失 <b>{{ '算异常（严格）' if netcfg.dev_strict=='1' else '放行' }}</b><br>
+            <span style="color:#c0392b">主管理员（admin）始终放行，不会被名单或异地封控锁在门外。</span>
+        </p>
+        <p class="hint">🧩 <b>异地判定怎么选</b>：
+            <b>仅 IP</b> —— 换网络就封，适合固定机房一人一机；
+            <b>仅设备码</b> —— 认设备不认网络，同学<b>各自在家登录</b>时选这个，同一台设备换任何网络都不封，只有换了电脑/手机才封；
+            <b>IP + 设备码</b> —— 两者都要对上，最严。<br>
+            设备识别码由服务端下发、存在浏览器里（约一年），<b>不依赖网卡 MAC，外网也认得出设备</b>。
+            清缓存 / 换浏览器 / 无痕模式会导致识别不到，默认放行，勾上「设备码缺失也算异常」才会封控。</p>
+        <p class="hint">⚠️ 关于 MAC：浏览器不提供网卡 MAC，只能由服务端对<b>同网段</b>做 ARP 反查。
+            局域网 / 校园网内有效；走内网穿透（如 cpolar）或跨网段时查不到（显示 unknown），此时按姓名单之外的设备<b>放行</b>处理。</p>
+
+        <form method="POST" action="/admin/security/acl/add" class="filter-bar" style="margin-top:8px">
+            <select name="kind">
+                <option value="ip">IP</option>
+                <option value="mac">MAC</option>
+            </select>
+            <input name="value" placeholder="如 192.168.1.23 或 aa:bb:cc:dd:ee:ff" required>
+            <input name="note" placeholder="备注（可选，如 3号机 / 张三的手机）">
+            <button class="btn">加入名单</button>
+        </form>
+
+        <table class="q-table small">
+            <tr><th>类型</th><th>值</th><th>备注</th><th>添加人</th><th>时间</th><th>操作</th></tr>
+            {% for a in acl %}
+            <tr>
+                <td>{{ a.kind|upper }}</td>
+                <td class="mono">{{ a.value }}</td>
+                <td>{{ a.note or '—' }}</td>
+                <td>{{ a.created_by or '—' }}</td>
+                <td>{{ a.created_at }}</td>
+                <td><form method="POST" action="/admin/security/acl/del" style="display:inline">
+                    <input type="hidden" name="id" value="{{ a.id }}">
+                    <button class="btn-small reject">移除</button></form></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty">名单为空（黑名单模式下等于不限制）</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>手动封禁 / 解封</h3>
+        <form method="POST" action="/admin/security/block" class="filter-bar">
+            <input name="ip" placeholder="要封禁的 IP" required>
+            <select name="minutes">
+                <option value="10">10 分钟</option>
+                <option value="60">1 小时</option>
+                <option value="1440">24 小时</option>
+            </select>
+            <button class="btn reject">封禁</button>
+        </form>
+        <form method="POST" action="/admin/security/unblock" class="filter-bar" style="margin-top:8px">
+            <input name="ip" placeholder="要解封的 IP" required>
+            <button class="btn">解除限制</button>
+        </form>
+    </div>
+
+    <div class="card section">
+        <h3>🚫 被封禁的设备（{{ blocked|length }}）</h3>
+        <table class="q-table small">
+            <tr><th>IP</th><th>剩余时间</th><th>操作</th></tr>
+            {% for b in blocked %}
+            <tr>
+                <td class="mono">{{ b.ip }}</td>
+                <td>{{ b.remain }} 秒</td>
+                <td><form method="POST" action="/admin/security/unblock" style="display:inline">
+                    <input type="hidden" name="ip" value="{{ b.ip }}">
+                    <button class="btn-small">解除</button></form></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty">暂无</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>🔒 密码错误被锁（{{ locked_accounts|length }}）</h3>
+        <table class="q-table small">
+            <tr><th>IP</th><th>学号</th><th>失败次数</th><th>剩余</th><th>操作</th></tr>
+            {% for a in locked_accounts %}
+            <tr>
+                <td class="mono">{{ a.ip }}</td>
+                <td>{{ a.sid }}</td>
+                <td>{{ a.fails }}</td>
+                <td>{{ a.remain }} 秒</td>
+                <td><form method="POST" action="/admin/security/unblock" style="display:inline">
+                    <input type="hidden" name="ip" value="{{ a.ip }}">
+                    <button class="btn-small">解除</button></form></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">暂无</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>🔎 扫号嫌疑设备（{{ locked_ips|length }}）</h3>
+        <table class="q-table small">
+            <tr><th>IP</th><th>尝试账号数</th><th>剩余</th><th>操作</th></tr>
+            {% for a in locked_ips %}
+            <tr>
+                <td class="mono">{{ a.ip }}</td>
+                <td>{{ a.accounts }}</td>
+                <td>{{ a.remain }} 秒</td>
+                <td><form method="POST" action="/admin/security/unblock" style="display:inline">
+                    <input type="hidden" name="ip" value="{{ a.ip }}">
+                    <button class="btn-small">解除</button></form></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">暂无</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>📈 请求量 TOP（近 1 分钟）</h3>
+        <table class="q-table small">
+            <tr><th>IP</th><th>请求次数</th></tr>
+            {% for t in top_req %}
+            <tr><td class="mono">{{ t.ip }}</td><td>{{ t.cnt }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="empty">暂无数据</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card section">
+        <h3>🚨 安全事件（最近 {{ events|length }} 条）</h3>
+        <table class="q-table small">
+            <tr><th>时间</th><th>类型</th><th>IP</th><th>详情</th></tr>
+            {% for e in events %}
+            <tr>
+                <td class="mono">{{ e.ts }}</td>
+                <td><span class="tag pending">{{ e.kind }}</span></td>
+                <td class="mono">{{ e.ip }}</td>
+                <td>{{ e.detail }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">暂无安全事件</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+<script src="/static/theme.js"></script>
+<script>
+(function(){
+  var box = document.getElementById('srv-box');
+  if(!box) return;
+  function set(id, v){ var e = document.getElementById(id); if(e) e.textContent = v; }
+  function fmt(v, suf){ return (v === null || v === undefined) ? '—' : (Number(v).toFixed ? Number(v).toFixed(1) : v) + (suf||''); }
+  function pull(){
+    fetch('/admin/security/stats', {headers:{'X-Requested-With':'XMLHttpRequest'}})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(!d || d.err) return;
+        set('s-cpu', fmt(d.cpu, '%'));
+        set('s-mem', fmt(d.mem, '%'));
+        set('s-total', d.req_total);
+        set('s-req', d.req_1m + ' / ' + d.req_5m);
+        set('s-qps', d.qps);
+        set('s-up', d.uptime_str);
+        var oe = document.getElementById('s-online');
+        if(oe) oe.innerHTML = '<b>' + d.online_users + '</b> 人 <span class="hint">（未登录访客 ' + d.online_guests + '）</span>';
+        var ne = document.getElementById('s-names');
+        if(ne) ne.textContent = (d.online_names && d.online_names.length)
+          ? '在线用户：' + d.online_names.join('、') : '当前无登录用户在线';
+        var tk = document.getElementById('srv-tick');
+        if(tk) tk.textContent = '已更新 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false});
+      }).catch(function(){});
+  }
+  setInterval(pull, 5000);
+})();
+</script></body>
+</html>

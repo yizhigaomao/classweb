@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>发布试卷</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style>
+.opt-box{background:#f7f8fa;border-radius:6px;padding:8px 10px;margin-top:8px}
+.opt-box .chk{display:block;margin:4px 0;font-size:13px}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>📝 发布试卷</h1><a href="/papers" class="btn-small">← 返回</a></div>
+
+    
+    {% include '_ai_prompt.html' %}
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <form method="POST" id="paperForm" enctype="multipart/form-data">
+        <div class="card section">
+            <h3>基本信息</h3>
+            <label class="field"><span>试卷名称 <i>*</i></span><input name="title" placeholder="如：第三章单元测试卷" required></label>
+            {% if my_teams %}
+            <label class="field"><span>归属团队</span>
+                <select name="team_id">
+                    <option value="">公开（所有人可见）</option>
+                    {% for t in my_teams %}<option value="{{ t.id }}">👥 {{ t.name }}（仅成员可见）</option>{% endfor %}
+                </select>
+            </label>
+            {% endif %}
+            <label class="field"><span>说明</span><textarea name="description" rows="2" placeholder="考试范围、注意事项等"></textarea></label>
+            <label class="field"><span>限时（分钟，0 或留空 = 不限时）</span>
+                <input type="number" name="duration" id="realDuration" min="0" value="0"></label>
+            <label class="field"><span>访问密码（可选，留空则无需密码）</span>
+                <input name="password" placeholder="如：math2026"></label>
+            <p class="hint">试卷<b>无反作弊监控</b>；主观题由作答者<b>自判分</b>。</p>
+            <div class="opt-box">
+                <label class="chk"><input type="checkbox" name="allow_retake" checked>
+                    <b>允许多次作答</b>：提交后可在报告页开新一轮，历史成绩保留可回看</label>
+                <label class="chk"><input type="checkbox" name="show_explanation">
+                    <b>显示解析</b>：报告页会展示每题解析（不勾则只显示对错与正确答案）</label>
+            </div>
+        </div>
+
+        <div class="card section">
+            <h3>题目配置</h3>
+            <div class="tab-bar">
+                <button type="button" class="tab-btn active" onclick="switchTab('gui')">🖱️ 图形化配置</button>
+                <button type="button" class="tab-btn" onclick="switchTab('text')">📝 文本配置</button>
+            </div>
+
+            <div id="guiTab">
+                <div class="bank-picker">
+                    <select id="bankSel">
+                        <option value="">— 从题库选择题 —</option>
+                        {% for b in bank %}
+                        <option value="{{ b.id }}" data-title="{{ b.title }}" data-type="{{ b.qtype }}">
+                            {{ fmt_qid(b.id) }} [{{ QTYPE[b.qtype] }}] {{ b.title }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <input type="number" id="bankScore" value="10" min="1" style="width:80px">
+                    <button type="button" onclick="addFromBank()">加入</button>
+                </div>
+                <div class="btn-row">
+                    <button type="button" onclick="addBlank('subjective')">＋ 主观题</button>
+                    <button type="button" onclick="addBlank('special')">＋ 解答题</button>
+                    <button type="button" onclick="addBlank('fill')">＋ 填空题</button>
+                    <button type="button" onclick="addBlank('choice')">＋ 选择题</button>
+                </div>
+                <div id="problemList"></div>
+                <p class="hint" id="guiHint">当前 0 题，总分 0</p>
+                <textarea name="gui_problems" id="guiData" style="display:none"></textarea>
+                <input type="hidden" name="config_mode" id="configMode" value="gui">
+            </div>
+
+            <div id="textTab" style="display:none">
+                <div style="display:flex;gap:6px;align-items:flex-start"><textarea name="config_text" id="cfgText" rows="12" placeholder="每行一题，示例：
+T00001 10
+#T00002,15
+S::证明题::请说明牛顿第一定律::20
+F::关键字::Python定义函数的关键字::def;define::10
+C::加法::$1+1$ 等于几？::1::2::3::4::B::5
+J::默写::请写出《静夜思》前两句::床前明月光;疑是地上霜::15"></textarea>
+   <button type="button" class="fx-btn" onclick="openFormulaEditor('cfgText')">∑ 公式</button></div>
+                <small class="hint fx-tip">公式请用 <code>$...$</code> 包裹（如 <code>$x^{2}$</code>、<code>$\frac{a}{b}$</code>），否则会当普通文字、不会渲染；也可点 ∑ 按钮插入。</small>
+                <label class="field" style="margin-top:8px">
+                    <span>分隔符</span>
+                    <select name="config_sep">
+                        <option value="::">:: （推荐，双冒号）</option>
+                        <option value="|">| （竖线，兼容旧格式）</option>
+                    </select>
+                </label>
+                <pre class="help-box" style="white-space:pre-wrap;max-height:360px;overflow:auto">{{ unify_help }}</pre>
+                <div class="tip-box" style="margin-top:10px;font-size:13px">
+                  <b>⚠️ 本页（出试卷）与「标准统一格式」的不同：</b>
+                  题干字段仍是 <code>类型::题名::题干::答案::分值</code>；
+                  <b>本页支持</b> <code>T00007 10</code> 引用题库已审核题（题库导入页不支持）；
+                  行尾 <code>::%科目</code> <code>::^难度</code> 在本页<b>被忽略</b>（那是题库导入专用），
+                  <code>::#解析</code> <code>::@评分标准</code> 生效。多小问与选择题每组选项写法同标准说明。
+                  文本只是转成上面的题目列表，<b>还要点保存才落库</b>。
+                </div>
+</div>
+        </div>
+
+        </div>
+
+        <button type="submit" class="btn primary big">创建试卷</button>
+    </form>
+</div>
+
+<script>
+var problems = [];
+function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function switchTab(t){
+  document.getElementById('configMode').value = t;
+  document.getElementById('guiTab').style.display = t==='gui'?'block':'none';
+  document.getElementById('textTab').style.display = t==='text'?'block':'none';
+  var bs=document.querySelectorAll('.tab-btn');
+  bs[0].className='tab-btn'+(t==='gui'?' active':'');
+  bs[1].className='tab-btn'+(t==='text'?' active':'');
+}
+function render(){
+  var box=document.getElementById('problemList'); box.innerHTML='';
+  var total=0;
+  problems.forEach(function(p,i){
+    total += parseInt(p.score||0);
+    var d=document.createElement('div'); d.className='prob-item';
+    var head = '<b>'+(i+1)+'. ['+({choice:'选择题',fill:'填空题',subjective:'主观题',special:'解答题'})[p.qtype]+']</b> ';
+    var body = '';
+    if(p.ref_qid){
+      body = '<span class="tag subject">题库 '+p.title+'</span>';
+    }else{
+      body = '<input placeholder="题目标题" value="'+esc(p.title)+'" oninput="upd('+i+',\'title\',this.value)">'
+           + '<div style="display:flex;gap:4px"><textarea id="pc'+i+'" placeholder="题目内容" rows="2" style="flex:1" oninput="upd('+i+',\'content\',this.value)">'+esc(p.content)+'</textarea>'
+           + '<button type="button" class="fx-btn" onclick="openFormulaEditor(\'pc'+i+'\')">∑</button></div>'
+           + '<small class="hint fx-tip">题面里的公式请用 $...$ 包裹（如 $x^{2}$），或点 ∑ 按钮插入，否则不会渲染。</small>'
+           + '<div class="img-row" id="imgr'+i+'">'
+           +   '<span class="hint">配图：</span>'
+           +   '<input type="file" accept="image/*" onchange="updImg('+i+',this)">'
+           +   (p.image ? '<img src="/qimg/'+esc(p.image)+'" class="qimg-thumb">'
+                        + '<button type="button" class="btn-small reject" onclick="delImg('+i+')">移除</button>'
+                        : '<span class="hint">（可选，几何题/图标题建议配图）</span>')
+           +   '<span class="hint" id="imgs'+i+'"></span>'
+           + '</div>';
+      if(p.qtype==='choice'){
+        body += '<div class="opt-row">'
+             + '<input placeholder="A" value="'+esc(p.option_a)+'" oninput="upd('+i+',\'option_a\',this.value)">'
+             + '<input placeholder="B" value="'+esc(p.option_b)+'" oninput="upd('+i+',\'option_b\',this.value)">'
+             + '<input placeholder="C" value="'+esc(p.option_c)+'" oninput="upd('+i+',\'option_c\',this.value)">'
+             + '<input placeholder="D" value="'+esc(p.option_d)+'" oninput="upd('+i+',\'option_d\',this.value)">'
+             + '</div><input placeholder="正确答案 A/B/C/D" value="'+esc(p.answer)+'" oninput="upd('+i+',\'answer\',this.value)">';
+      }else if(p.qtype==='fill'){
+        var fm = parseInt(p.judge_mode||1);
+        body += '<select onchange="upd('+i+',\'judge_mode\',this.value)" style="margin-bottom:4px">'
+             + '<option value="1"'+(fm===1?' selected':'')+'>精确匹配（多答案用分号隔开）</option>'
+             + '<option value="2"'+(fm===2?' selected':'')+'>数值区间（如 -1&lt;x&lt;0）</option>'
+             + '<option value="3"'+(fm===3?' selected':'')+'>关键词组（如 少|不足&amp;&amp;30）</option></select>';
+        if(fm===2){
+          body += '<input placeholder="数值区间，如 -1<x<0 或 >=60" value="'+esc(p.answer)+'" oninput="upd('+i+',\'answer\',this.value)">'
+               + '<span class="hint">学生填区间内任意数值（含分数）即算对</span>';
+        }else if(fm===3){
+          body += '<input placeholder="关键词组，如 少|不足|低于|轻&&30" value="'+esc(p.answer)+'" oninput="upd('+i+',\'answer\',this.value)">'
+               + '<span class="hint">&amp;&amp; 分组，组内 | 同义；每组都要命中一个</span>';
+        }else{
+          body += '<input placeholder="标准答案（多个可接受答案用分号 ; 隔开）" value="'+esc(p.answer)+'" oninput="upd('+i+',\'answer\',this.value)">';
+        }
+      }else if(p.qtype==='special'){
+        var m = parseInt(p.judge_mode||1);
+        body += '<select onchange="upd('+i+',\'judge_mode\',this.value)">'
+             + '<option value="1"'+(m===1?' selected':'')+'>关键串模式（命中即满分）</option>'
+             + '<option value="2"'+(m===2?' selected':'')+'>给分点模式（逐点给分）</option></select>';
+        if(m===2){
+          body += '<textarea placeholder="给分点，每行一个：关键串1;关键串2@分值" rows="3" oninput="upd('+i+',\'rubric\',this.value)">'+esc(p.rubric||'')+'</textarea>'
+               + '<span class="hint">命中该点即给对应分值；<b>只有全部命中拿满分才算 AC、才加估值</b></span>';
+        }else{
+          body += '<input placeholder="关键串（多个用分号 ; 隔开，作答中包含即算对）" value="'+esc(p.alt_answers||p.answer)+'" oninput="upd('+i+',\'alt_answers\',this.value)">'
+               + '<span class="hint">解答题 special judge：机器自动判分，学生作答中包含任一关键串即判对</span>';
+        }
+      }else{
+        body += '<textarea placeholder="主观题评分标准（学生作答完成后才可见，用于自评打分；每行一条）" rows="3" oninput="upd('+i+',\'grading\',this.value)">'+esc((p.grading||'').replace(/\\n/g,'\n'))+'</textarea>'
+             + '<span class="hint">主观题由学生<b>先作答、再看标准、最后自评</b>；<b>必须打满分才算通过</b></span>';
+      }
+      // 解析（所有题型通用，报告页按试卷「显示解析」开关决定是否展示）
+      body += '<textarea placeholder="解析（可选；报告页勾选「显示解析」时学生会看到）" rows="2" style="margin-top:4px" oninput="upd('+i+',\'explanation\',this.value)">'+esc((p.explanation||'').replace(/\\n/g,'\n'))+'</textarea>';
+    }
+    d.innerHTML = head + '<input type="number" min="0" max="10000" step="any" style="width:70px" value="'+(p.score||10)+'" oninput="upd('+i+',\'score\',this.value)"> 分 '
+      + '<button type="button" class="btn-small reject" onclick="del('+i+')">删除</button><div class="pbody">'+body+'</div>';
+    box.appendChild(d);
+  });
+  document.getElementById('guiHint').textContent = '当前 '+problems.length+' 题，总分 '+total;
+  document.getElementById('guiData').value = JSON.stringify(problems);
+}
+function upd(i,k,v){
+  if(k==='score'){ problems[i][k]=parseInt(v||0); render(); return; }
+  if(k==='judge_mode'){ problems[i][k]=parseInt(v||1); render(); return; }   // 解答题/填空题切换模式需重绘
+  problems[i][k]= v;
+  syncData();   // 输入时同步数据但不重绘，避免丢失输入焦点
+}
+function syncData(){
+  document.getElementById('guiData').value = JSON.stringify(problems);
+  var total=0; problems.forEach(function(p){ total += parseInt(p.score||0); });
+  document.getElementById('guiHint').textContent = '当前 '+problems.length+' 题，总分 '+total;
+}
+function del(i){ problems.splice(i,1); render(); }
+function updImg(i, el){
+  var f = el.files && el.files[0];
+  if(!f) return;
+  var st = document.getElementById('imgs'+i);
+  if(st) st.textContent = '上传中...';
+  var fd = new FormData(); fd.append('image', f);
+  fetch('/upload_qimg', {method:'POST', body:fd})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(j && j.ok){
+        problems[i].image = j.name;
+        if(st) st.textContent = '✅ 已上传';
+        render();
+      }else{
+        if(st) st.textContent = '上传失败：' + (j && j.msg || '');
+      }
+    }).catch(function(){ if(st) st.textContent = '上传失败（网络）'; });
+}
+function delImg(i){
+  problems[i].image = '';
+  render();
+}
+function addFromBank(){
+  var sel=document.getElementById('bankSel');
+  if(!sel.value){ alert('请先选择题目'); return; }
+  var opt=sel.options[sel.selectedIndex];
+  problems.push({qtype:opt.dataset.type, title:opt.dataset.title, content:'', option_a:'',option_b:'',option_c:'',option_d:'',
+    answer:'', score: parseInt(document.getElementById('bankScore').value||10), ref_qid: parseInt(sel.value), image:''});
+  render();
+  var hint=document.getElementById('guiHint');
+  if(hint) hint.textContent += '（题库题的题干/选项/答案由服务端自动同步）';
+}
+function addBlank(t){
+  problems.push({qtype:t, title:'', content:'', option_a:'',option_b:'',option_c:'',option_d:'', answer:'', score:10, ref_qid:null, judge_mode:1, rubric:'', image:''});
+  render();
+}
+render();
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/formula_editor.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

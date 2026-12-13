@@ -1,0 +1,29 @@
+{# COPY_PERM_V1：复制权限设置项（发布/编辑页共用） #}
+{# 依赖：cp_row（可选，文章行；缺省时全用默认值） #}
+{% set _perm = (cp_row.copy_perm if cp_row is defined and cp_row and 'copy_perm' in cp_row.keys() else 'all') or 'all' %}
+{% set _md = (cp_row.md_copy if cp_row is defined and cp_row and 'md_copy' in cp_row.keys() else 1) %}
+{% set _ma = (cp_row.md_author if cp_row is defined and cp_row and 'md_author' in cp_row.keys() else 1) %}
+{% set _ml = (cp_row.md_link if cp_row is defined and cp_row and 'md_link' in cp_row.keys() else 0) %}
+<fieldset class="copy-perm-set" style="border:1px solid #e3e3e3;border-radius:8px;padding:12px;margin:14px 0">
+  <legend style="font-weight:bold;padding:0 6px">📋 复制权限</legend>
+  <p class="muted" style="font-size:12px;margin:0 0 8px">决定读者能否复制这篇文章，只有你（发布者）和管理员可修改这些设置。</p>
+  <label class="field" style="margin-bottom:8px">
+    <span>谁可以复制正文</span>
+    <select name="copy_perm">
+      <option value="all" {{ 'selected' if _perm == 'all' else '' }}>所有人可复制</option>
+      <option value="author" {{ 'selected' if _perm == 'author' else '' }}>仅发布者本人和管理员可复制</option>
+      <option value="none" {{ 'selected' if _perm == 'none' else '' }}>禁止任何人复制</option>
+    </select>
+  </label>
+  {# 隐藏字段兜底：checkbox 未勾选时不提交，用同名隐藏字段保证能读到 0 #}
+  <input type="hidden" name="md_copy" value="0">
+  <input type="hidden" name="md_author" value="0">
+  <input type="hidden" name="md_link" value="0">
+  <label style="display:block;margin:6px 0;font-size:14px">
+    <input type="checkbox" name="md_copy" value="1" {{ 'checked' if _md else '' }}> 允许复制为 Markdown 格式
+  </label>
+  <div style="padding-left:22px;font-size:13px">
+    <label style="display:block;margin:4px 0"><input type="checkbox" name="md_author" value="1" {{ 'checked' if _ma else '' }}> Markdown 中包含作者名</label>
+    <label style="display:block;margin:4px 0"><input type="checkbox" name="md_link" value="1" {{ 'checked' if _ml else '' }}> Markdown 中包含来源链接</label>
+  </div>
+</fieldset>

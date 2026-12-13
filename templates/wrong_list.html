@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>错题列表 - 班级刷题平台</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>
+.ebb-bar{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.ebb-dots{display:inline-flex;gap:3px}
+.ebb-dot{width:14px;height:14px;border-radius:50%;background:#e0e0e0;display:inline-block}
+.ebb-dot.on{background:#43a047}
+</style><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>❌ 错题列表</h1>
+        <span class="hint">筛选 / 复习排期 / 掌握 / 重做</span>
+        <a class="btn-small primary" href="/wrong_book?book={{ book_id }}">📕 纸质错题本（双页）</a>
+        <a class="btn-small" href="/wrong/new?book={{ book_id }}">➕ 新建未收录错题</a>
+        <a class="btn-small" href="/wrong/exam?book={{ book_id }}">🎯 考前复习</a>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% if due %}
+    <div class="card section" style="border-left:4px solid #43a047;background:#e8f5e9">
+        <b>🔔 今日有 {{ due }} 道题到复习期</b>
+        <p class="hint">按艾宾浩斯遗忘曲线，今天复习记得最牢。{% if upcoming %}另有 {{ upcoming }} 道还没到复习日。{% endif %}</p>
+        <a class="btn primary" href="/wrong/review?book={{ book_id }}">▶ 开始今日复习</a>
+        <a class="btn-small" href="/wrong/exam?book={{ book_id }}">🎯 考前复习</a>
+    </div>
+    {% elif total %}
+    <div class="card section" style="border-left:4px solid #90a4ae;background:#eceff1">
+        <b>😴 今天没有到期要复习的题</b>
+        <p class="hint">共 {{ total }} 道待复习题{% if upcoming %}，最近一批 {{ upcoming }} 道还没到复习日{% endif %}。想提前练可以去「今日复习」页手动选。</p>
+        <a class="btn-small" href="/wrong/review?book={{ book_id }}">查看复习计划</a>
+        <a class="btn-small" href="/wrong/exam?book={{ book_id }}">🎯 考前复习</a>
+    </div>
+    {% endif %}
+
+    <div class="card section summary">
+        <p>待复习 <b>{{ total }}</b> 道 ｜ 已掌握 <b>{{ mastered }}</b> 道（保留在纸质版和列表里，带 🎉 标记）</p>
+        {% if by_subject %}
+        <p class="hint">
+            分布：{% for b in by_subject %}{{ b.subj }} {{ b.c }} 道{% if not loop.last %}、{% endif %}{% endfor %}
+        </p>
+        {% endif %}
+        {% if mastered %}
+        <p class="hint" style="margin:4px 0 0">已掌握记录一直保留，纸质版也照常占一页；想再练点「↩ 重新复习」即可。</p>
+        {% endif %}
+    </div>
+
+    <form method="GET" class="filter-bar">
+        <select name="subject">
+            <option value="">全部科目</option>
+            {% for s in subjects %}<option {% if s==subject %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+        <select name="qtype">
+            <option value="">全部题型</option>
+            {% for k,v in qtypes.items() %}<option value="{{ k }}" {% if k==qtype %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+        <select name="order">
+            <option value="new" {% if order=='new' %}selected{% endif %}>最新在前</option>
+            <option value="old" {% if order=='old' %}selected{% endif %}>最早在前</option>
+        </select>
+        <select name="status">
+            <option value="all" {% if status=='all' %}selected{% endif %}>全部（含已掌握）</option>
+            <option value="active" {% if status=='active' %}selected{% endif %}>只看待复习</option>
+            <option value="mastered" {% if status=='mastered' %}selected{% endif %}>只看已掌握</option>
+        </select>
+        <input type="hidden" name="book" value="{{ book_id }}">
+        <button>筛选</button>
+    </form>
+
+    <form id="delForm" method="POST" action="/wrong/delete_batch" onsubmit="return wbDelCheck()">
+        <input type="hidden" name="book" value="{{ book_id }}">
+    </form>
+    <div class="card section" id="delbar" style="border-left:4px solid #c0392b;background:#fff6f5">
+        <label style="cursor:pointer;font-size:13px"><input type="checkbox" onclick="wbSelAll(this)"> 全选本页</label>
+        <button type="submit" form="delForm" class="btn-small" style="color:#c0392b">🗑 删除选中的错题（不可恢复）</button>
+        <span class="hint">误导入一批题时在这里勾选后一次删掉；单题可用每道右下角的「🗑 删除」。</span>
+    </div>
+
+    {% for w in rows %}
+    <div class="card section wrong-item">
+        <h3><input type="checkbox" form="delForm" name="wids" value="{{ w.id }}" title="选中以删除" style="vertical-align:middle;margin-right:6px">{{ loop.index }}. {{ w.title }}
+            <span class="tag qtype-{{ w.qtype }}">{{ qtypes.get(w.qtype, '题目') }}</span>
+            {% if w.res_subject %}<span class="tag">{{ w.res_subject }}</span>{% endif %}
+            {% if w.difficulty %}<span class="tag diff" style="background:{{ diff_color(w.difficulty) }}">{{ w.difficulty }}</span>{% endif %}
+            {% if w.mastered %}<span class="tag" style="background:#e6f4ea;color:#0b6b3a">🎉 已掌握</span>{% endif %}
+        </h3>
+        <div class="q-content">{{ w.content }}</div>
+        {% for im in pb_images(w) %}<div><img src="{{ im.url }}" alt="题目配图" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid #ddd"></div>{% endfor %}
+        {% if w.qtype == 'choice' %}
+        <p class="hint">A. {{ w.option_a }}　B. {{ w.option_b }}　C. {{ w.option_c }}　D. {{ w.option_d }}</p>
+        {% endif %}
+        <p class="hint">❌ 你的答案：{{ w.user_answer or '（未作答）' }} ｜ 来源：{{ w.source or '练习' }} ｜ {{ w.added_at }}</p>
+        {% if w.res_explanation %}<p class="hint">📖 解析：{{ w.res_explanation }}</p>{% endif %}
+        <div class="ebb-bar">
+            <span class="hint">记忆阶段</span>
+            <span class="ebb-dots">
+                {% for i in range(ebb_total) %}
+                <i class="ebb-dot {% if w.stage|int > i %}on{% endif %}"></i>
+                {% endfor %}
+            </span>
+            <span class="hint">{{ w.stage|int }}/{{ ebb_total }}
+                {% if w.mastered %}🎉 已掌握
+                {% elif w.next_review %}｜ 下次 {{ w.next_review }}{% if w.next_review <= today %}（今天到期）{% endif %}
+                {% endif %}
+            </span>
+        </div>
+        {% if w.redo_times %}<p class="hint">已重做 {{ w.redo_times }} 次 ｜ 累计错 {{ w.wrong_count or 1 }} 次</p>{% endif %}
+        <div class="ops">
+            <a class="btn-small primary" href="/wrong/{{ w.id }}/redo?book={{ book_id }}">🔁 重做</a>
+            {% if w.mastered %}
+            <form method="POST" action="/wrong/{{ w.id }}/unmaster" style="display:inline">
+                <button class="btn-small">↩ 重新复习</button>
+            </form>
+            {% else %}
+            <form method="POST" action="/wrong/{{ w.id }}/master" style="display:inline">
+                <button class="btn-small">✓ 标记掌握</button>
+            </form>
+            {% endif %}
+            {% if w.question_id %}<a class="btn-small" href="/question/{{ w.question_id }}">查看详情</a>{% endif %}
+            <form method="POST" action="/wrong/{{ w.id }}/delete" style="display:inline" onsubmit="return confirm('确定删除这道错题？删除后不可恢复。')">
+                <input type="hidden" name="book" value="{{ book_id }}">
+                <button class="btn-small" style="color:#c0392b">🗑 删除</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="card section"><p class="empty">🎉 错题本是空的，继续保持！</p></div>
+    {% endfor %}
+    {% if rows %}
+    <div class="card section" style="text-align:right">
+        <button type="submit" form="delForm" class="btn-small" style="color:#c0392b">🗑 删除选中的错题（不可恢复）</button>
+    </div>
+    {% endif %}
+</div>
+{% include '_mathjax.html' %}
+<script>
+function wbSelAll(c){
+  var b=document.querySelectorAll('input[name="wids"][form="delForm"]'),i;
+  for(i=0;i<b.length;i++)b[i].checked=c.checked;
+}
+/* 老 iPad Safari 对 form 属性支持不一致：提交前把勾选项显式收进表单 */
+function wbCollect(fid){
+  var f=document.getElementById(fid),b=document.querySelectorAll('input[name="wids"]'),i,h,old,n=0;
+  if(!f)return 0;
+  old=f.querySelectorAll('input[name="wids"]');
+  for(i=0;i<old.length;i++)f.removeChild(old[i]);
+  for(i=0;i<b.length;i++){
+    if(b[i].checked){h=document.createElement('input');h.type='hidden';h.name='wids';h.value=b[i].value;f.appendChild(h);n++;}
+  }
+  return n;
+}
+function wbDelCheck(){
+  var n=wbCollect('delForm');
+  if(!n){alert('请先勾选要删除的错题');return false;}
+  return confirm('确定删除选中的 '+n+' 道错题？删除后不可恢复，纸质本、列表和导出 PDF 都会移除。');
+}
+</script>
+<script src="/static/theme.js"></script></body>
+</html>

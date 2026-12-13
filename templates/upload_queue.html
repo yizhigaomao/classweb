@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>📦 上传队列</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.q-wrap{max-width:760px;margin:0 auto}
+.q-drop{border:2px dashed #9fb8cf;border-radius:12px;padding:26px;text-align:center;background:#f6faff;cursor:pointer;transition:.2s}
+.q-drop:hover,.q-drop.drag{background:#eaf3ff;border-color:#4a86c8}
+.q-drop b{display:block;font-size:17px;margin-bottom:6px}
+.q-drop span{color:#66788a;font-size:13px}
+.q-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e3e3e3;border-radius:8px;margin-top:8px;background:#fff}
+.q-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.q-size{color:#8899aa;font-size:12px;white-space:nowrap}
+.q-bar{width:120px;height:8px;background:#eceff3;border-radius:4px;overflow:hidden;flex-shrink:0}
+.q-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4a86c8,#63c49a);transition:width .25s}
+.q-st{font-size:12px;min-width:64px;text-align:right;color:#66788a}
+.q-st.ok{color:#2b8a4b}.q-st.err{color:#c0392b}
+.q-ops{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.q-sum{color:#66788a;font-size:13px;margin-left:auto;align-self:center}
+</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container q-wrap">
+  <div class="header"><h1>📦 上传队列</h1><a href="/" class="btn-small">← 返回</a></div>
+  <p class="muted" style="font-size:13px">
+    一次选择多个文件，自动排队逐个上传：大文件自动分片、可断点续传、单片失败自动补传，
+    全程按管理员限速传输，个人无法突破。单文件上限 {{ max_mb }} MB。
+    {% if rate_kbps %}当前限速 <b>{{ rate_kbps }} KB/s</b>（由管理员配置）。{% else %}当前未限速（管理员可配置）。{% endif %}
+  </p>
+
+  <label class="field"><span>归属团队</span>
+    {% if guest_team %}
+    <p class="hint">🔒 你的文件将自动归属到团队「{{ guest_team.name }}」（仅成员可见）</p>
+    <select id="teamId" style="display:none"><option value="{{ guest_team.id }}" selected>{{ guest_team.name }}</option></select>
+    {% else %}
+    <select id="teamId">
+      <option value="0">公共区（不归属团队）</option>
+      {% for t in my_teams %}<option value="{{ t.id }}">👥 {{ t.name }}（仅成员可见）</option>{% endfor %}
+    </select>
+    {% endif %}
+  </label>
+  <label class="field"><span>学科/分类</span>
+    <input id="subject" value="通用" placeholder="如：数学、英语">
+  </label>
+
+  <div class="q-drop" id="drop">
+    <b>点击选择文件，或把文件拖到这里</b>
+    <span>可多选；大文件会自动分片（若启用）</span>
+    <input type="file" id="fileInput" multiple style="display:none">
+  </div>
+
+  <div class="q-ops">
+    <button type="button" class="btn primary" id="btnStart" disabled>开始上传</button>
+    <button type="button" class="btn-small" id="btnClear">清空列表</button>
+    <span class="q-sum" id="sum"></span>
+  </div>
+
+  <div id="list"></div>
+</div>
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id);};
+  var files = [], running = false;
+  function fmt(b){ if(b<1024)return b+'B'; if(b<1048576)return (b/1024).toFixed(1)+'KB'; return (b/1048576).toFixed(1)+'MB'; }
+  function render(){
+    var box=$('list'); box.innerHTML='';
+    files.forEach(function(f,i){
+      var row=document.createElement('div'); row.className='q-row';
+      row.innerHTML='<span class="q-name">'+esc(f.name)+'</span>'+
+        '<span class="q-size">'+fmt(f.size)+'</span>'+
+        '<span class="q-bar"><i id="bar'+i+'"></i></span>'+
+        '<span class="q-st" id="st'+i+'">等待</span>';
+      box.appendChild(row);
+    });
+    $('btnStart').disabled = running || files.length===0;
+    $('sum').textContent = files.length ? ('共 '+files.length+' 个文件 · '+fmt(files.reduce(function(s,f){return s+f.size;},0))) : '';
+  }
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+  function add(list){
+    for(var i=0;i<list.length;i++) files.push(list[i]);
+    render();
+  }
+  $('drop').onclick=function(){ $('fileInput').click(); };
+  $('fileInput').onchange=function(){ add(this.files); this.value=''; };
+  $('drop').ondragover=function(e){e.preventDefault();this.classList.add('drag');};
+  $('drop').ondragleave=function(){this.classList.remove('drag');};
+  $('drop').ondrop=function(e){e.preventDefault();this.classList.remove('drag');add(e.dataTransfer.files);};
+  $('btnClear').onclick=function(){ if(running)return; files=[]; render(); };
+
+  function setSt(i,text,cls){ var el=$('st'+i); if(el){el.textContent=text;el.className='q-st'+(cls?' '+cls:'');} }
+  function setBar(i,p){ var el=$('bar'+i); if(el) el.style.width=p+'%'; }
+
+  // UPLOAD_QUEUE_V2：分片 + 前端限速 + 断点续传 + 单片重试
+  var CHUNK = {{ chunk_mb() }} * 1048576;
+  var DIRECT = {{ direct_mb() }} * 1048576;
+  var PAR = {{ upload_parallel() }};
+  var RATE_KBPS = {{ rate_kbps or 0 }};   // 管理员配置的限速（KB/s），0=不限
+  var MAX_MB = {{ max_mb }};
+
+  function postForm(url, fd, timeout){
+    return new Promise(function(resolve){
+      var x=new XMLHttpRequest();
+      x.open('POST',url,true);
+      if(timeout) x.timeout=timeout;
+      x.onload=function(){
+        var j; try{ j=JSON.parse(x.responseText); }catch(e){ j={ok:false,msg:'响应异常('+x.status+')'}; }
+        resolve(j);
+      };
+      x.ontimeout=function(){ resolve({ok:false,msg:'请求超时'}); };
+      x.onerror=function(){ resolve({ok:false,msg:'网络错误'}); };
+      x.send(fd);
+    });
+  }
+
+  // 前端限速：按已发字节/目标速率算出应耗时，提前完成就等待
+  function throttleWait(sentBytes, flowStart){
+    if(!(RATE_KBPS>0)) return Promise.resolve();
+    var bps=RATE_KBPS*1024;
+    var shouldMs=sentBytes/bps*1000, realMs=Date.now()-flowStart, wait=Math.round(shouldMs-realMs);
+    if(wait>10) return new Promise(function(r){ setTimeout(r, Math.min(wait,5000)); });
+    return Promise.resolve();
+  }
+
+  function uploadSmall(i){
+    var f=files[i], fd=new FormData();
+    fd.append('file',f);
+    fd.append('subject',$('subject').value||'通用');
+    fd.append('team_id',$('teamId').value||'0');
+    return new Promise(function(resolve){
+      var x=new XMLHttpRequest(); x.open('POST','/upload_direct',true);
+      // DIRECT_PROGRESS_V1：服务端真实限速下 upload.onprogress 不随背压推进，
+      // 按「限速 × 已用时」预测进度驱动进度条，真实值到达时取较大者。
+      var t0=Date.now(), realLoaded=0, timer=null, finished=false;
+      function paint(sent){ setBar(i, Math.min(100, Math.round(sent*100/f.size))); }
+      if(RATE_KBPS>0){
+        timer=setInterval(function(){
+          if(finished) return;
+          // 预测最多到 99%，最后 1% 留给服务端回包
+          var predicted=Math.min(f.size*0.99,(Date.now()-t0)/1000*RATE_KBPS*1024);
+          paint(Math.max(realLoaded,predicted));
+        },200);
+      }
+      x.upload.onprogress=function(e){
+        if(!e.lengthComputable) return;
+        realLoaded=Math.max(realLoaded,e.loaded);
+        if(!timer) paint(realLoaded);
+      };
+      function stop(){ finished=true; if(timer){ clearInterval(timer); timer=null; } }
+      x.onload=function(){
+        stop();
+        var j; try{ j=JSON.parse(x.responseText); }catch(e){ j={ok:false,msg:'响应异常('+x.status+')'}; }
+        if(j.ok){ setBar(i,100); setSt(i,'完成','ok'); }
+        else { setSt(i,'失败','err'); alert('上传失败：'+f.name+'\n'+(j.msg||'')); }
+        resolve();
+      };
+      x.onerror=function(){ stop(); setSt(i,'网络错误','err'); resolve(); };
+      x.send(fd);
+    });
+  }
+
+  function uploadChunked(i){
+    var f=files[i];
+    // 加文件序号，避免同名同大小同时间戳的文件共用 uploadId 导致分片串台
+    var uid='fp'+f.size.toString(36)+'_'+String(f.lastModified||0).toString(36)+'_'+i;
+    var total=Math.ceil(f.size/CHUNK)||1;
+    var subject=$('subject').value||'通用', teamId=$('teamId').value||'0';
+    var flowStart=Date.now(), sent=0;
+
+    function askMissing(){
+      var fd=new FormData(); fd.append('uploadId',uid); fd.append('total',total);
+      return postForm('/upload_check',fd,30000).then(function(r){ return r.ok?(r.missing||[]):null; });
+    }
+    function sendOne(idx){
+      var start=idx*CHUNK, blob=f.slice(start,Math.min(start+CHUNK,f.size));
+      var fd=new FormData();
+      fd.append('uploadId',uid); fd.append('index',idx); fd.append('total',total); fd.append('file',blob);
+      return postForm('/upload_chunk',fd,300000).then(function(r){
+        if(r && r.ok){ sent+=blob.size; setBar(i,Math.min(99,Math.round(sent*100/f.size)));
+          return throttleWait(sent,flowStart); }
+        return Promise.resolve(); // 单片失败，交给下一轮补传
+      });
+    }
+    function runAndPatch(round){
+      return askMissing().then(function(missing){
+        if(missing===null){ setSt(i,'校验失败','err'); return false; }
+        if(!missing.length){ return true; }
+        if(round>=3){ setSt(i,'补传3轮仍缺','err'); return false; }
+        setSt(i,'补传'+missing.length+'片');
+        // 串行发送（队列本就串行，这里不再并发，保证限速精确、不占满带宽）
+        var chain=Promise.resolve();
+        missing.forEach(function(idx){ chain=chain.then(function(){ return sendOne(idx); }); });
+        return chain.then(function(){ return runAndPatch(round+1); });
+      });
+    }
+    setSt(i,'分片上传中');
+    return runAndPatch(0).then(function(done){
+      if(!done) return;
+      setSt(i,'合并中');
+      var fd=new FormData();
+      fd.append('uploadId',uid); fd.append('total',total); fd.append('subject',subject);
+      fd.append('filename',f.name); fd.append('size',f.size); fd.append('team_id',teamId);
+      return postForm('/upload_merge',fd,60000).then(function(j){
+        if(j && j.ok){ setBar(i,100); setSt(i,'完成','ok'); }
+        else { setSt(i,'失败','err'); alert('上传失败：'+f.name+'\n'+((j&&j.msg)||'合并失败')); }
+      });
+    }).catch(function(e){ setSt(i,'失败','err'); });
+  }
+
+  function uploadOne(i){
+    var f=files[i];
+    if(f.size > MAX_MB*1048576){ setSt(i,'超过上限','err'); return Promise.resolve(); }
+    setBar(i,0);
+    // 小文件直传（服务端兜底限速）；大文件走分片（前端精确限速、可断点续传）
+    return (DIRECT>0 && f.size<DIRECT) ? uploadSmall(i) : uploadChunked(i);
+  }
+
+  $('btnStart').onclick=function(){
+    if(running||!files.length) return;
+    running=true; $('btnStart').disabled=true;
+    var chain=Promise.resolve(), failed=0;
+    for(var i=0;i<files.length;i++){
+      (function(idx){ chain=chain.then(function(){ return uploadOne(idx); }); })(i);
+    }
+    chain.then(function(){
+      running=false; render();
+      var done=0; document.querySelectorAll('.q-st.ok').length && (done=document.querySelectorAll('.q-st.ok').length);
+      alert('全部处理完毕（成功 '+done+' / '+files.length+'）');
+    });
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

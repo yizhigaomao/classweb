@@ -1,0 +1,29 @@
+<div class="card section">
+    <h3>🧠 让 AI 帮你出题（推荐）</h3>
+    <p class="hint">复制下面的提示词给 AI，让它把你的题目（Word、PDF、网页、手写内容）直接转成平台格式。</p>
+    <textarea id="aiPrompt" class="prompt-box" rows="12" readonly>{{ ai_prompt }}</textarea>
+    <button type="button" class="btn" onclick="copyPrompt()">📋 复制提示词</button>
+    <span id="copyTip" class="copy-tip"></span>
+</div>
+
+<script>
+function copyPrompt(){
+    var ta = document.getElementById('aiPrompt');
+    var text = ta.value;
+    var tip = document.getElementById('copyTip');
+    function done(ok){
+        tip.textContent = ok ? '✅ 已复制，去粘贴给 AI 吧' : '❌ 复制失败，请手动全选复制';
+        setTimeout(function(){ tip.textContent = ''; }, 2500);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(false); });
+    } else {
+        ta.removeAttribute('readonly');
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        try { done(document.execCommand('copy')); }
+        catch(e){ done(false); }
+        ta.setAttribute('readonly', 'readonly');
+    }
+}
+</script>

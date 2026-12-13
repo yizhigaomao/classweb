@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>发布系统通知</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.sn-wrap{max-width:860px;margin:18px auto;padding:0 12px}
+.sn-user{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.sn-list{max-height:300px;overflow:auto;border:1px solid #e2e8f2;border-radius:8px;padding:10px;background:#fafbfe}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="sn-wrap">
+<div class="header"><h1>📢 发布系统通知</h1><div><a href="/more" class="btn-small">← 更多功能</a></div></div>
+<p class="hint">系统通知会出现在指定用户的「消息 → 系统通知」会话中，带未读红点。用户权限/团队变更也会自动发送通知。</p>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+<form method="POST" class="card section">
+    <label class="field"><span>标题 <i>*</i></span><input name="title" maxlength="200" placeholder="如：系统升级公告" required></label>
+    <label class="field"><span>内容 <i>*</i></span><textarea name="content" rows="5" maxlength="2000" placeholder="通知正文..." required></textarea></label>
+    <div class="field">
+        <span>接收用户 <i>*</i></span>
+        <label class="chk"><input type="checkbox" name="send_all" value="1" onchange="toggleAll(this)"> <b>发送给所有用户</b></label>
+        <div class="sn-list" id="snList">
+            {% for u in users %}
+            <label class="sn-user"><input type="checkbox" name="uids" value="{{ u.id }}"> {{ u.name or u.student_id }}（{{ u.student_id }}）{% if u.user_type == 'guest' %}<span class="tag">临时</span>{% endif %}</label>
+            {% else %}<p class="hint">暂无用户</p>{% endfor %}
+        </div>
+    </div>
+    <button type="submit" class="btn primary big">发送通知</button>
+</form>
+</div>
+<script>
+function toggleAll(cb){ document.querySelectorAll('#snList input[name=uids]').forEach(function(x){ x.disabled=cb.checked; }); }
+</script>
+<script src="/static/theme.js"></script>
+</body>
+</html>

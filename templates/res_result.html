@@ -1,0 +1,93 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📊 判分结果 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style>.res-opt{display:inline-block;margin:3px 14px 3px 0;font-size:14px}
+.wb-pick{padding:12px 14px;margin:12px 0}.wb-pick .res-row{margin-top:8px}
+.res-q input[type=checkbox].pick{width:17px;height:17px;accent-color:#1a73e8;margin-right:6px}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container res-wrap">
+
+<div class="header"><h1>📊 判分结果</h1><a class="btn-small" href="/res/paper/{{ p.id }}">← 返回试卷</a></div>
+{% with m = get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+<div class="card section">
+  <h2 style="font-size:26px">{{ score }} / {{ total }} 分</h2>
+  <p class="hint">{{ p.title }} ｜ <span class="res-code">{{ p.code }}</span></p>
+  <div class="res-ops">
+    <a class="btn-small primary" href="/wrong_book">📕 我的纸质错题本</a>
+    <a class="btn-small" href="/res/paper/{{ p.id }}/take">🔁 再做一次</a>
+  </div>
+</div>
+
+{% if wrong_items %}
+<div class="wb-pick">
+  <b>❌ 这次有 {{ wrong_items|length }} 道题没做对，要收进哪个错题本？</b>
+  <p class="hint" style="margin:6px 0 0">不勾选的题不会加入；也可以只挑其中几道。选好本子后点下面的按钮确认，<b>不会自动塞进去</b>。</p>
+  <form method="POST" action="/wrong/add_selected" id="wbPickForm">
+    <input type="hidden" name="kind" value="res"><input type="hidden" name="pid" value="{{ p.id }}">
+    <input type="hidden" name="uas" value='{{ uas|tojson }}'>
+    <div class="res-row">
+      <select name="book_id" style="min-width:160px">
+        {% for b in books %}<option value="{{ b.id }}">{{ b.name }}{% if b.is_default %}（默认）{% endif %}</option>{% endfor %}
+      </select>
+      <button class="btn-small primary" type="submit">✅ 把勾选的题加入所选错题本</button>
+      <label class="hint" style="font-size:13px"><input type="checkbox" id="pickAll" checked onchange="wbPickAll(this.checked)"> 全选 / 全不选</label>
+    </div>
+  </form>
+</div>
+{% else %}
+<div class="card section"><p style="color:#14804a"><b>🎉 全对！本卷没有错题。</b>想收录任意题，去<a href="/res/paper/{{ p.id }}">试卷预览页</a>勾选即可。</p></div>
+{% endif %}
+
+<div class="card section">
+  <h3>逐题对照</h3>
+  {% for d in detail %}
+  {% set q = d.q %}
+  {% set _ps = parts_of(q) if parts_of is defined else [] %}
+  {% set _myans = (d.ua or '').split('||') %}
+  <div class="res-q">
+    <div class="stem"><label style="display:inline-flex;align-items:center;cursor:pointer">
+      {% if not d.ok %}<input type="checkbox" class="pick" form="wbPickForm" name="qids" value="{{ q.id }}" checked>{% endif %}
+      </label>{{ loop.index }}. <span class="res-tag">{{ q.qtype_name }}</span>
+      {% if d.ok %}<span class="res-ok">✔ 答对</span>{% else %}<span class="res-bad">✘ 答错</span>{% endif %}
+      {{ q.title }} <span class="hint">({% if d.self %}{{ d.score }}{% else %}{{ d.got if d.got is defined else d.score }} / {{ d.score }}{% endif %} 分)</span></div>
+    <div class="res-stem-text">{{ q.content }}</div>
+    {% if q.image %}<img class="res-img" src="/uploads/{{ q.image }}">{% endif %}
+    {% if q.opts and not parts_of(q) %}<div>{% for o in q.opts %}<span class="res-opt">{{ o[0] }}. {{ o[1] }}</span>{% endfor %}</div>{% endif %}
+    <p class="hint">你的答案：{{ (d.ua or '').replace('||', ' / ') or '（未作答）' }}{% if d.self %} ｜ 主观题自评{% endif %}</p>
+    {% if _ps and not d.ok %}
+    <div class="subq-pick" data-qid="{{ q.id }}">
+      <div class="subq-pick-head">
+        <label style="font-size:12.5px;cursor:pointer;color:#8a5a00">
+          <input type="checkbox" class="subq-all" data-qid="{{ q.id }}"> 整题都收
+        </label>
+        <span class="hint" style="font-size:11.5px;color:#a08040">默认只勾做错的小问，可自行调整：</span>
+      </div>
+      <div class="subq-pick-list">
+        {% for p in _ps %}
+        {% set _got = _myans[loop.index0]|trim if loop.index0 < _myans|length else '' %}
+        {% set _wrong = (_got|upper != (p.ans or '')|upper) %}
+        <label class="subq-pick-item" style="font-size:12px;cursor:pointer">
+          <input type="checkbox" class="subq-one" data-qid="{{ q.id }}" data-idx="{{ loop.index0 }}" {% if _wrong %}checked{% endif %}>
+          第{{ loop.index }}问 {% if p.stem %}<span class="hint" style="font-size:11px">{{ p.stem[:20] }}</span>{% endif %}
+          <span class="hint" style="font-size:11px">你答：{{ _got or '—' }} ／ 正确：{{ p.ans }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="ans">✅ 正确答案：{% if parts_of(q) %}{% for p in parts_of(q) %}第{{ loop.index }}问 {{ p.ans or '—' }}　{% endfor %}{% else %}{{ q.answer or '—' }}{% endif %}
+      {% if q.alt_answers %}<span class="hint">｜ 其他可接受答案：{{ q.alt_answers.replace('||', ' / ') }}</span>{% endif %}</div>
+    {% if q.explanation or exp_img_urls(q) %}<div class="exp">📖 解析：{{ q.explanation }}{{ exp_imgs(exp_img_urls(q)) }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+</div>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script><script src="/static/subq_pick.js"></script></body></html>

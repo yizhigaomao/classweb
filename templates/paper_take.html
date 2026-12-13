@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>作答 - {{ p.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style>
+.take-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn.danger{background:#e53935;color:#fff}
+.self-judge{border-left:3px solid #ffb300;padding-left:10px;margin-top:8px}
+.self-judge.unlocked{border-left-color:#43a047}
+.rubric-box{background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px 10px;margin:8px 0;color:#5c3f00}
+.rubric-text{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+{% from '_subq_macros.html' import subq_block %}
+{% if edit_notices %}
+<div class="card section wb-pick">
+  {% for n in edit_notices %}<p class="pick-warn" style="margin:4px 0">⚠️ {{ n }}</p>{% endfor %}
+</div>
+{% endif %}
+<div class="container">
+    <div class="header">
+        <h1>{{ p.title }}</h1>
+        {% if deadline %}
+        <div class="countdown card" id="cdBox">
+            <b>⏱ 剩余时间</b>
+            <span id="cdText">--:--</span>
+            <span class="hint">（截止 {{ deadline }}）</span>
+        </div>
+        {% endif %}
+        <span id="draftTip" class="hint"></span>
+    </div>
+
+    <div class="card note-box" id="localBox" style="display:none">
+        <b>💾 发现本机有未同步的作答</b>
+        <span class="hint" id="localInfo"></span>
+        <button type="button" class="btn-small" onclick="restoreLocal()">恢复到页面</button>
+        <button type="button" class="btn-small" onclick="ignoreLocal()">忽略</button>
+        <div class="hint">服务端自动保存万一出问题，浏览器里还留了一份备份，可从这里找回。</div>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% if p.note %}
+    <div class="card note-box">
+        <b>📌 全卷补充说明</b>
+        <div style="white-space:pre-wrap;line-height:1.7;margin-top:6px">{{ p.note }}</div>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/paper/{{ p.id }}/submit" id="paperForm">
+    {% for pr in problems %}
+    <div class="card section q-block">
+        <h3>第 {{ loop.index }} 题 <span class="tag qtype-{{ pr.qtype }}">{{ qtypes[pr.qtype] }}</span>
+            <span class="score-tag">{{ pr.score }} 分</span></h3>
+        <div class="q-title">{{ pr.title }}</div>
+        {% for im in pb_images(pr) %}<div class="q-img"><img src="{{ im.url }}" alt="题目配图"></div>{% endfor %}
+        <div class="q-content">{{ pr.content }}</div>
+        {% if pr.note %}
+        <div class="note-box">
+            <b>📌 补充说明：</b><span style="white-space:pre-wrap">{{ pr.note }}</span>
+        </div>
+        {% endif %}
+
+        {% set sv = saved.get(pr.id) %}
+
+        {% if parts_of(pr) %}
+        {# SUBQ_OPT_V1：多小问题逐问作答，草稿答案按 || 回填 #}
+        {{ subq_block(pr, 'q_' ~ pr.id, (sv.answer if sv else '')) }}
+        {% elif pr.qtype == 'choice' %}
+        <div class="opts">
+            {% for k in ['A','B','C','D'] %}
+            {% set val = pr['option_' ~ k.lower()] %}
+            {% if val %}
+            <label class="opt"><input type="radio" name="q_{{ pr.id }}" value="{{ k }}"
+                {% if sv and sv.answer == k %}checked{% endif %}> {{ k }}. {{ val }}</label>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% elif pr.qtype == 'fill' %}
+        {% if pr.judge_mode == 2 %}<p class="hint">填区间内<b>任意数值</b>即可（分数也行）。</p>{% elif pr.judge_mode == 3 %}<p class="hint">作答需包含题目要求的要素，表述可不同。</p>{% endif %}
+
+        <input name="q_{{ pr.id }}" class="answer-input" placeholder="填空答案"
+               value="{{ sv.answer if sv else '' }}">
+        {% elif pr.qtype == 'special' %}
+        <textarea name="q_{{ pr.id }}" rows="4" class="answer-input" placeholder="解答">{{ sv.answer if sv else '' }}</textarea>
+        {% else %}
+        <textarea name="q_{{ pr.id }}" rows="6" class="answer-input" placeholder="主观题作答"
+            id="qa_{{ pr.id }}" oninput="checkSubj({{ pr.id }})">{{ sv.answer if sv else '' }}</textarea>
+        <div class="self-judge" id="sj_{{ pr.id }}">
+            <b>✍️ 自判分（主观题）</b>
+            <p class="hint" id="lockTip_{{ pr.id }}">
+                请先完成作答，再点下方按钮查看评分标准并给自己打分。
+            </p>
+            <button type="button" class="btn small" id="unlockBtn_{{ pr.id }}"
+                    onclick="unlockSubj({{ pr.id }})" disabled>👁️ 查看评分标准并自评</button>
+            <div id="gradeBox_{{ pr.id }}" style="display:none">
+                <div class="rubric-box">
+                    <b>评分标准</b>
+                    {% if pr.grading %}<div class="rubric-text">{{ pr.grading }}</div>
+                    {% else %}<div class="rubric-text hint">出题者未填写评分标准，请按题目分值自我评定。</div>{% endif %}
+                </div>
+                <label class="field-inline">
+                    给自己打分（0 ~ {{ pr.score }}）：
+                    <input type="number" name="self_{{ pr.id }}" id="self_{{ pr.id }}" min="0" max="{{ pr.score }}" step="0.5"
+                           value="{{ sv.self_score if sv and sv.self_score is not none else 0 }}">
+                </label>
+                <label class="field-inline">
+                    自判理由：
+                    <input name="reason_{{ pr.id }}" placeholder="如：步骤完整但结果算错"
+                           value="{{ sv.self_reason if sv else '' }}">
+                </label>
+                <p class="hint">对照评分标准给自己打分。<b>必须打满分才算通过</b>，拿部分分会计入错题本。</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="take-actions">
+        <button class="btn primary" id="submitBtn" onclick="return confirm('提交后不可修改，确定提交？')">提交试卷</button>
+        <button type="button" class="btn danger" id="discardBtn"
+                onclick="discardDraft()">🗑️ 放弃已保存的草稿，重开本轮</button>
+    </div>
+    </form>
+    <form id="discardForm" method="POST" action="/paper/{{ p.id }}/restart" style="display:none">
+        <input type="hidden" name="mode" value="discard">
+    </form>
+</div>
+
+<script>
+(function(){
+  var form = document.getElementById('paperForm');
+  var tip  = document.getElementById('draftTip');
+  var btn  = document.getElementById('submitBtn');
+  var DRAFT_URL = '/paper/{{ p.id }}/draft';
+  var submitted = false;
+
+  // ---------- 主观题：先作答 -> 看评分标准 -> 才自评 ----------
+  window.checkSubj = function(id){
+    var ta = document.getElementById('qa_'+id);
+    var btn = document.getElementById('unlockBtn_'+id);
+    if(!ta || !btn) return;
+    btn.disabled = (ta.value.trim().length < 1);
+  };
+  window.unlockSubj = function(id){
+    var box = document.getElementById('gradeBox_'+id);
+    var tip = document.getElementById('lockTip_'+id);
+    var btn = document.getElementById('unlockBtn_'+id);
+    if(box) box.style.display = 'block';
+    if(tip) tip.style.display = 'none';
+    if(btn) btn.style.display = 'none';
+    var box2 = document.getElementById('sj_'+id);
+    if(box2) box2.classList.add('unlocked');
+    saveDraft();
+  };
+  // 页面加载：已有作答的主观题直接展开评分标准
+  document.querySelectorAll('textarea[id^="qa_"]').forEach(function(ta){
+    var id = ta.id.replace('qa_','');
+    if(ta.value.trim().length > 0){ window.unlockSubj(id); }
+  });
+
+  // ---------- 放弃草稿，重开本轮 ----------
+  window.discardDraft = function(){
+    if(!confirm('将清空本轮已保存的作答并把计时重置，确定放弃？')) return;
+    document.getElementById('discardForm').submit();
+  };
+
+  // ---------- 草稿自动保存 ----------
+  function collect(){
+    var d = {};
+    form.querySelectorAll('input,textarea').forEach(function(el){
+      var n = el.name; if(!n) return;
+      if (el.type === 'radio'){ if(el.checked) d[n] = el.value; }
+      else d[n] = el.value;
+    });
+    return d;
+  }
+  function saveDraft(quiet){
+    if (submitted) return;
+    var data = collect();
+    // 转成后端认识的 key：q_12 -> 12 / self_12 / reason_12
+    var payload = {};
+    Object.keys(data).forEach(function(k){
+      var m = k.match(/^(q|self|reason)_(\d+)$/);
+      if (!m) return;
+      var id = m[2];
+      // 三类字段必须分开放，不能都写到 payload[id]，否则自评内容会覆盖作答
+      if (k.indexOf('q_') === 0)      payload[id] = data[k];
+      else if (k.indexOf('self_') === 0) payload['self_' + id] = data[k];
+      else                               payload['reason_' + id] = data[k];
+    });
+    // SUBQ_OPT_V1：小问字段 q_12_p1..pN 不经过 submit，草稿保存时自行拼成 q_12
+    var _sq = {};
+    Object.keys(data).forEach(function(k){
+      var m2 = k.match(/^q_(\d+)_p(\d+)$/);
+      if (!m2) return;
+      (_sq[m2[1]] = _sq[m2[1]] || {})[m2[2]] = data[k];
+    });
+    Object.keys(_sq).forEach(function(id){
+      var ks = Object.keys(_sq[id]).sort(function(a, b){ return a - b; });
+      payload[id] = ks.map(function(x){ return _sq[id][x]; }).join('||');
+    });
+    // 编辑时刻：服务端据此拒绝乱序到达的旧自动保存请求，防止正文被旧内容覆盖
+    payload.__ts = Date.now();
+    fetch(DRAFT_URL, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.ok){
+          tip.textContent = '✅ 作答已自动保存 ' + new Date().toLocaleTimeString();
+          setTimeout(function(){ if(tip.textContent.indexOf('自动保存')>=0) tip.textContent=''; }, 2500);
+        }
+        saveLocal(data);
+      }).catch(function(){ saveLocal(data); });
+  }
+
+  // ---------- 本机镜像：服务端保存之外，浏览器里再留一份 ----------
+  var LKEY = 'paper_draft_{{ p.id }}_{{ current_user.id }}';
+  function saveLocal(data){
+    try{
+      var m = {};
+      Object.keys(data||{}).forEach(function(k){
+        if (/^(q|self|reason)_\d+$/.test(k)) m[k] = data[k];
+      });
+      if (!Object.keys(m).length) return;
+      localStorage.setItem(LKEY, JSON.stringify({t: Date.now(), v: m}));
+    }catch(e){}
+  }
+  function loadLocal(){
+    try{
+      var s = localStorage.getItem(LKEY);
+      return s ? JSON.parse(s) : null;
+    }catch(e){ return null; }
+  }
+  // 比对：本机有内容、而页面上是空的题，提示可恢复
+  function checkLocal(){
+    var loc = loadLocal();
+    if (!loc || !loc.v) return;
+    var miss = 0;
+    Object.keys(loc.v).forEach(function(k){
+      var el = form.querySelector('[name="' + k + '"]');
+      if (!el) return;
+      var lv = (loc.v[k] || '').trim && (loc.v[k] || '').trim();
+      var cv = (el.value || '').trim && (el.value || '').trim();
+      if (lv && !cv) miss++;
+    });
+    if (miss > 0){
+      var box = document.getElementById('localBox');
+      var info = document.getElementById('localInfo');
+      if (box && info){
+        info.textContent = '（' + miss + ' 处，保存于 ' + new Date(loc.t).toLocaleString() + '）';
+        box.style.display = 'block';
+      }
+    }
+  }
+  window.restoreLocal = function(){
+    var loc = loadLocal();
+    if (!loc || !loc.v) return;
+    Object.keys(loc.v).forEach(function(k){
+      var el = form.querySelector('[name="' + k + '"]');
+      if (!el) return;
+      if (!((el.value || '').trim())) el.value = loc.v[k];
+    });
+    // 主观题若有作答则展开自评区
+    document.querySelectorAll('textarea[id^="qa_"]').forEach(function(ta){
+      if (ta.value.trim().length > 0) window.unlockSubj(ta.id.replace('qa_',''));
+    });
+    document.getElementById('localBox').style.display = 'none';
+    saveDraft();
+  };
+  window.ignoreLocal = function(){
+    document.getElementById('localBox').style.display = 'none';
+  };
+  checkLocal();
+  // 输入后 1.2 秒保存一次；每 20 秒兜底保存一次
+  var t = null;
+  form.addEventListener('input', function(){ clearTimeout(t); t = setTimeout(saveDraft, 1200); });
+  form.addEventListener('change', function(){ clearTimeout(t); t = setTimeout(saveDraft, 400); });
+  setInterval(saveDraft, 20000);
+  window.addEventListener('beforeunload', function(e){
+    if (!submitted){ saveDraft(true); }
+  });
+
+  // ---------- 倒计时 ----------
+  var LEFT = {{ left_sec if left_sec is not none else -1 }};
+  var curLeft = LEFT;          // 实时剩余秒数，离开页面时上报
+  var cdText = document.getElementById('cdText');
+  var cdBox  = document.getElementById('cdBox');
+
+  // ---------- 离开页面：保存剩余时间并停止计时 ----------
+  // 两种调用：
+  //   pauseTimer(true)  = 心跳（仍在答题）：保存剩余后服务端继续计时，本地允许再次上报
+  //   pauseTimer(false) = 真正离开：保存剩余并停止计时
+  var paused = false;
+  function pauseTimer(keepGoing){
+    if (LEFT < 0) return;
+    if (submitted && !keepGoing) { /* 提交时也上报一次，确保清零 */ }
+    if (paused) return;
+    paused = true;
+    var url = '/paper/{{ p.id }}/pause';
+    var body = 'left=' + encodeURIComponent(Math.max(0, curLeft))
+             + (keepGoing ? '&resume=1' : '');
+    // sendBeacon 在页面卸载时最可靠（不阻塞、不会被取消）
+    if (navigator.sendBeacon){
+      try{
+        navigator.sendBeacon(url, new Blob([body], {type:'application/x-www-form-urlencoded'}));
+        return;
+      }catch(e){}
+    }
+    try{
+      var x = new XMLHttpRequest();
+      x.open('POST', url, false);   // 同步，确保卸载前发出
+      x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+      x.send(body);
+    }catch(e){}
+  }
+  function leave(){ pauseTimer(false); }
+  function heartbeat(){ if(!submitted) pauseTimer(true); }
+  window.addEventListener('beforeunload', leave);
+  window.addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'hidden'){ if(!submitted) pauseTimer(false); }
+    else if (!submitted && LEFT >= 0){ paused = false; }   // 回来了，允许再次上报
+  });
+  // 每 30 秒心跳同步一次剩余时间（防浏览器崩溃丢失）
+  // 关键：心跳后必须把 paused 复位，否则之后再也不会上报，
+  //       关页面时剩余时间就没保存，下次进入会被多扣时间。
+  if (LEFT >= 0) setInterval(function(){
+    heartbeat();
+    paused = false;      // 允许下一次心跳/离开继续上报
+  }, 30000);
+
+  if (LEFT >= 0 && cdText){
+    function fmt(s){
+      var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+      function pad(x){ return (x<10?'0':'') + x; }
+      return (h>0 ? h + ':' : '') + pad(m) + ':' + pad(ss);
+    }
+    var left = LEFT;
+    function tick(){
+      curLeft = left;
+      cdText.textContent = fmt(left);
+      if (left <= 300 && cdBox){ cdBox.className = 'countdown card over'; }
+      if (left <= 0){
+        clearInterval(iv);
+        cdText.textContent = '00:00';
+        if (!submitted){
+          submitted = true;
+          tip.textContent = '⏰ 时间到，正在自动交卷…';
+          saveDraft(true);
+          setTimeout(function(){ form.submit(); }, 800);
+        }
+        return;
+      }
+      left--;
+    }
+    tick();
+    var iv = setInterval(tick, 1000);
+  }
+  form.addEventListener('submit', function(){
+    submitted = true; pauseTimer(false);
+    try{ localStorage.removeItem(LKEY); }catch(e){}
+  });
+})();
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/subq.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

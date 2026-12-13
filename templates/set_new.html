@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>创建题单</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header"><h1>➕ 创建题单</h1><a href="/sets" class="btn-small">← 返回</a></div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <form method="POST" class="card">
+        <label class="field"><span>题单名称 <i>*</i></span>
+            <input name="name" placeholder="如：期末复习 · 力学专题" required></label>
+        <label class="field"><span>说明</span>
+            <textarea name="description" rows="3" placeholder="这个题单覆盖哪些知识点"></textarea></label>
+        {% if my_teams %}
+        <label class="field"><span>归属团队</span>
+            <select name="team_id">
+                <option value="">公开题单（所有人可见）</option>
+                {% for t in my_teams %}<option value="{{ t.id }}">👥 {{ t.name }}（仅成员可见）</option>{% endfor %}
+            </select></label>
+        {% endif %}
+        {% if current_user.is_admin %}<a href="/admin/announcement">📢 公告</a>
+        <label class="chk"><input type="checkbox" name="is_official" value="1"> 设为官方题单（管理员专属）</label>
+        {% endif %}
+        <button class="btn primary big">创建</button>
+    </form>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

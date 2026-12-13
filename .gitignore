@@ -1,0 +1,29 @@
+# Runtime data / privacy (NEVER commit)
+database.db
+database.db-*
+*.db
+*.db-wal
+*.db-shm
+.secret_key
+.admin_initial_pwd
+uploads/
+backups/
+class_web_backups/
+logs/
+__pycache__/
+*.pyc
+*.bak
+*.bak_*
+*.zip
+*.pdf
+*.log
+.workbuddy/
+work_backends/
+dist/
+release/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

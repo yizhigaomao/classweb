@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>比赛</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>🏆 比赛 / 练习</h1>
+        {% if can_publish %}<a href="/contest/new" class="btn primary">➕ 发布比赛</a>{% endif %}
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% if not can_publish %}
+        <p class="hint">你没有发布比赛权限，仅可参与。需要发布权限请联系管理员。</p>
+    {% endif %}
+
+    <table class="q-table">
+        <tr>
+            <th class="c-id">编号</th>
+            <th>名称</th>
+            <th class="c-type">类型</th>
+            <th class="c-state">状态</th>
+            <th class="c-num">题数</th>
+            <th class="c-act">操作</th>
+        </tr>
+        {% for c in contests %}
+        <tr>
+            <td class="c-id mono">#C{{ '%04d'|format(c.id) }}</td>
+            <td><a href="/contest/{{ c.id }}">{{ c.title }}</a>
+                {% if c.invite_code %}<span class="tag locked">🔒 邀请码</span>{% endif %}
+            </td>
+            <td class="c-type">
+                {% if c.ctype=='timed' %}<span class="tag timed">限时比赛</span>{% else %}<span class="tag practice">普通练习</span>{% endif %}
+                {% if c.duration %}<span class="tag limit">{{ c.duration }}分钟</span>{% endif %}
+            </td>
+            <td class="c-state">
+                {% if c.state=='pending' %}<span class="tag pending">未开始</span>
+                {% elif c.state=='running' %}<span class="tag running">进行中</span>
+                {% elif c.state=='ended' %}<span class="tag ended">已结束</span>
+                {% else %}<span class="tag running">开放中</span>{% endif %}
+            </td>
+            <td class="c-num">{{ c.pcount }}</td>
+            <td class="c-act">
+                <a href="/contest/{{ c.id }}" class="btn-small">进入</a>
+                {% if c.joined %}<span class="tag ac">已报名</span>{% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty">还没有任何比赛或练习</td></tr>
+        {% endfor %}
+    </table>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

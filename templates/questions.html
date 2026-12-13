@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>题库</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="header">
+        <h1>📋 题库列表</h1>
+    </div>
+
+    <form method="GET" class="filter-bar">
+        <select name="subject">
+            <option value="">全部科目</option>
+            {% for s in all_subjects %}<option {% if s.subject==subject %}selected{% endif %}>{{ s.subject }}</option>{% endfor %}
+        </select>
+        <select name="difficulty">
+            <option value="">全部难度</option>
+            {% for d in difficulties %}<option {% if d==difficulty %}selected{% endif %}>{{ d }}</option>{% endfor %}
+        </select>
+        <input name="kw" placeholder="搜索题名/题干" value="{{ kw }}">
+        <button>筛选</button>
+    </form>
+
+    {% set bo_kind = 'question' %}{% include '_batch_owner.html' %}
+
+    <table class="q-table">
+        <tr>
+            {% if not ctx_locked %}<th class="c-chk"></th>{% endif %}
+            <th class="c-id">ID</th>
+            <th>题目名称</th>
+            <th class="c-sub">科目</th>
+            <th class="c-diff">难度</th>
+            <th class="c-his">我的历史</th>
+            <th class="c-act"></th>
+        </tr>
+        {% for q in questions %}
+        <tr>
+            {% if not ctx_locked %}<td class="c-chk"><input type="checkbox" class="bochk" value="{{ q.id }}"></td>{% endif %}
+            <td class="c-id mono">{{ fmt_qid(q.id) }}</td>
+            <td class="q-title">
+                <a href="/question/{{ q.id }}">{{ q.title }}</a>
+                {% if q.my_times and q.my_last==1 %}<span class="tag ac">AC</span>{% endif %}
+            </td>
+            <td class="c-sub"><span class="tag subject">{{ q.subject }}</span></td>
+            <td class="c-diff"><span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span></td>
+            <td class="c-his">
+                {% if q.my_times %}
+                    <span class="his-acc {% if q.my_last==1 %}ok{% else %}no{% endif %}">{{ (q.my_correct*100/q.my_times)|round(1) }}%</span>
+                    <span class="his-cnt">{{ q.my_correct }}/{{ q.my_times }}</span>
+                {% else %}
+                    <span class="his-new">未作答</span>
+                {% endif %}
+            </td>
+            <td class="c-act"><a href="/question/{{ q.id }}" class="btn-small">查看</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{% if ctx_locked %}6{% else %}7{% endif %}" class="empty">暂无题目，快去出题吧！</td></tr>
+        {% endfor %}
+    </table>
+
+    <p class="hint">
+        难度体系：<span class="legend-inline">{% for d in DIFFICULTIES %}<span class="tag diff" style="background:{{ diff_color(d) }}">{{ d }}</span> {% endfor %}</span>
+        ｜ 共 {{ questions|length }} 题
+    </p>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/batch_owner.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

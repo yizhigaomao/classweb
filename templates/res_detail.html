@@ -1,0 +1,118 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>👀 {{ p.title }} - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style>.res-q input.pick{width:17px;height:17px;accent-color:#1a73e8;margin-right:6px;vertical-align:middle}
+.wb-pick{padding:10px 14px;margin:10px 0}</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+{% from '_subq_macros.html' import subq_preview %}
+{% from '_subq_pick_macro.html' import subq_pick %}
+<div class="container res-wrap">
+
+<div class="header"><h1>👀 {{ p.title }}</h1><a class="btn-small" href="/res">← 返回列表</a></div>
+{% with m = get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+
+<div class="card section">
+  <p style="margin:0 0 6px"><span class="res-code">{{ p.code }}</span>
+    <span class="res-tag">{{ p.subject }}</span><span class="res-tag g">{{ p.grade }}</span>
+    <span class="hint">{{ qs|length }} 题 · 满分 {{ qs|sum(attribute='score') }} 分</span></p>
+  <p class="hint">出题：{{ p.creator_name or '—' }} ｜ {{ p.created_at }}</p>
+  {% if p.description %}<p>{{ p.description }}</p>{% endif %}
+  <div id="coverBox">{% if p.image %}<img class="res-img" src="/uploads/{{ p.image }}">{% endif %}</div>
+  <!-- OWNER_EDIT_V1_COVER -->
+  {% if is_admin or p.creator_id|int == current_user.id|int %}<div class="res-picbar"><span class="hint" style="margin:0">🖼️ 封面配图：</span>
+    <input type="file" accept="image/*" onchange="upCover(this)"><span class="hint" id="coverMsg" style="margin:0"></span></div>{% endif %}
+  <div class="res-ops">
+    <a class="btn-small primary" href="/res/paper/{{ p.id }}/take">✍️ 开始做题</a>
+    <a class="btn-small" href="/wrong_book">📕 我的纸质错题本</a>
+    {% if is_admin or p.creator_id|int == current_user.id|int %}<a class="btn-small" href="/editor/res/{{ p.id }}">✏️ 编辑题目与配图</a>{% endif %}
+    {% if is_admin %}<form method="POST" action="/res/paper/{{ p.id }}/delete" class="res-inline" onsubmit="return confirm('仅主管理员可删除，确定？')">
+      <button class="btn-small" type="submit">🗑 删除</button></form>{% endif %}
+  </div>
+</div>
+
+<form method="POST" action="/wrong/add_selected" id="wbPickForm">
+<input type="hidden" name="kind" value="res"><input type="hidden" name="pid" value="{{ p.id }}">
+<input type="hidden" name="uas" value='{{ uas|tojson }}'>
+<div class="wb-pick">
+  <b>📌 挑任意几道题收进错题本</b>
+  <div class="res-row">
+    <select name="book_id" style="min-width:160px">
+      {% for b in books %}<option value="{{ b.id }}">{{ b.name }}{% if b.is_default %}（默认）{% endif %}</option>{% endfor %}
+    </select>
+    <button class="btn-small primary" type="submit">✅ 把勾选的题加入所选本</button>
+    <label class="hint" style="font-size:13px"><input type="checkbox" id="pickAll" onchange="wbPickAll(this.checked)"> 全选 / 全不选</label>
+  </div>
+  <p class="hint" style="margin:4px 0 0">不会自动加入；做错后也会在判分结果页再问一次加入哪个本。</p>
+</div>
+</form>
+
+<div class="card section">
+  <h3>题目预览（答案与解析可见）</h3>
+  <p class="hint">题型与「📝 试卷」一致：选择题、填空题、解答题（关键串自动判分）、主观题（自评）。{% if is_admin or p.creator_id|int == current_user.id|int %}<a href="/editor/res/{{ p.id }}">在编辑器里可删除 / 重排配图</a>。{% endif %}</p>
+  {% for q in qs %}
+  <div class="res-q" id="q{{ q.id }}">
+    <div class="stem"><label style="display:inline-flex;align-items:center;cursor:pointer">
+      <input type="checkbox" class="pick" form="wbPickForm" name="qids" value="{{ q.id }}"></label>
+      {{ loop.index }}. <span class="res-tag">{{ q.qtype_name }}</span>
+      {{ q.title }} <span class="hint">({{ q.score }} 分)</span></div>
+    <div class="res-stem-text">{{ q.content }}</div>
+    <div class="qpicbox">{% for im in pb_images(q) %}<img class="res-img" src="{{ im.url }}">{% endfor %}</div>
+    {% if parts_of(q) %}
+    {# SUBQ_OPT_V1：多小问题逐问列出选项与答案，不再把 || 串显示成一行 #}
+    {{ subq_preview(q) }}
+    {{ subq_pick(q, False) }}
+    {% if q.alt_answers %}<div class="ans"><span class="hint">其他可接受答案：{{ q.alt_answers.replace('||', ' / ') }}</span></div>{% endif %}
+    {% else %}
+    {% if q.opts %}<div style="margin:6px 0">
+      {% for o in q.opts %}<span class="res-opt">{{ o[0] }}. {{ o[1] }}</span>{% endfor %}</div>{% endif %}
+    <div class="ans">✅ 答案：{{ q.answer or '（主观题自评，见解析）' }}
+      {% if q.alt_answers %}<span class="hint">｜ 其他可接受答案：{{ q.alt_answers.replace('||', ' / ') }}</span>{% endif %}</div>
+    {% endif %}
+    {% if q.explanation or exp_img_urls(q) %}<div class="exp">📖 解析：{{ q.explanation }}{{ exp_imgs(exp_img_urls(q)) }}</div>{% endif %}
+    <!-- OWNER_EDIT_V1_QIMG -->
+    {% if is_admin or p.creator_id|int == current_user.id|int %}<div class="res-picbar">
+      <span class="hint" style="margin:0">🖼️ 本题配图</span>
+      <input type="file" accept="image/*" onchange="upQ({{ q.id }},this)">
+      {% if q.image %}<button class="btn-small" type="button" onclick="rmQ({{ q.id }})">移除</button>{% endif %}
+      <span class="hint" id="m{{ q.id }}" style="margin:0"></span>
+    </div>{% endif %}
+  </div>
+  {% else %}<p class="empty">这份试卷还没有题目</p>{% endfor %}
+</div>
+</div>
+
+<script>
+function picHtml(name){return name?'<img class="res-img" src="/uploads/'+name+'">':'';}
+function upQ(qid,el){
+  var f=el.files&&el.files[0];if(!f)return;
+  var card=document.getElementById('q'+qid),msg=document.getElementById('m'+qid);
+  var fd=new FormData();fd.append('image',f);msg.textContent='上传中…';
+  fetch('/res/q/'+qid+'/image',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(j){
+    if(j.ok){card.querySelector('.qpicbox').innerHTML=picHtml(j.name);msg.textContent='✅ 已保存';}
+    else{msg.textContent=j.msg||'上传失败';}
+  }).catch(function(){msg.textContent='上传失败';});
+}
+function rmQ(qid){
+  var card=document.getElementById('q'+qid),msg=document.getElementById('m'+qid);
+  fetch('/res/q/'+qid+'/image/remove',{method:'POST'}).then(function(r){return r.json();}).then(function(j){
+    if(j.ok){card.querySelector('.qpicbox').innerHTML='';msg.textContent='已移除';}
+  });
+}
+function upCover(el){
+  var f=el.files&&el.files[0];if(!f)return;
+  var msg=document.getElementById('coverMsg');var fd=new FormData();fd.append('image',f);
+  msg.textContent='上传中…';
+  fetch('/res/paper/{{ p.id }}/cover',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(j){
+    if(j.ok){document.getElementById('coverBox').innerHTML=picHtml(j.name);msg.textContent='✅ 已保存';}
+    else msg.textContent=j.msg||'上传失败';
+  }).catch(function(){msg.textContent='上传失败';});
+}
+</script>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script><script src="/static/subq_pick.js"></script></body></html>

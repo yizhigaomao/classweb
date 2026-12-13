@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>新建内部题单 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>➕ 新建内部题单</h1><a href="/team/{{ tid }}/sets" class="btn-small">← 返回</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+<form method="POST" class="card">
+  <p class="hint">🔒 归属 <b>{{ t.name }}</b>：仅团队成员可见，不会出现在公开题单列表。</p>
+  <label class="field"><span>题单名称 <i>*</i></span>
+    <input name="name" placeholder="如：期末复习 · 力学专题" required></label>
+  <label class="field"><span>说明</span>
+    <textarea name="description" rows="3" placeholder="这个题单覆盖哪些知识点"></textarea></label>
+  <button class="btn primary big">创建</button>
+</form>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

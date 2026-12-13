@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>考前复习 - 第 {{ idx + 1 }} / {{ total }} 题</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>
+.prog{height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:#1e88e5}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>🎯 考前复习　<span class="hint">第 {{ idx + 1 }} / {{ total }} 题</span></h1>
+        <a href="/wrong/exam/done" class="btn-small"
+           onclick="return confirm('结束并查看结果？未答的题算错。')">结束并查看结果</a>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="prog"><i style="width:{{ ((idx + 1) * 100 / total)|round }}%"></i></div>
+
+    <div class="card section">
+        <h3>{{ w.title }}
+            <span class="tag qtype-{{ w.qtype }}">{{ qtypes.get(w.qtype, '题目') }}</span>
+            {% if w.mastered %}<span class="tag" style="background:#e8f5e9;color:#2e7d32">已掌握</span>{% endif %}
+            <span class="hint">累计错 {{ w.wrong_count or 1 }} 次</span>
+        </h3>
+        <div class="q-content">{{ w.content }}</div>
+        {% for im in pb_images(w) %}<div><img src="{{ im.url }}" alt="题目配图" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid #ddd"></div>{% endfor %}
+        {% if w.qtype == 'choice' %}
+        {% set ismulti = (w.answer|length > 1) %}
+        <form method="POST">
+            {% if ismulti %}<p class="hint">（多选题，可勾选多个）</p>{% endif %}
+            {% for k in ['A','B','C','D'] %}
+            {% set val = w['option_' ~ k.lower()] %}
+            {% if val %}
+            <label class="opt"><input type="{% if ismulti %}checkbox{% else %}radio{% endif %}" name="answer" value="{{ k }}" {% if not ismulti %}required{% endif %}> {{ k }}. {{ val }}</label>
+            {% endif %}
+            {% endfor %}
+            <button class="btn primary">{% if idx + 1 >= total %}完成，看结果{% else %}下一题{% endif %}</button>
+        {% from '_subq_macros.html' import subq_block %}{% if parts_of is defined and parts_of(w) %}{{ subq_block(w, 'answer') }}{% endif %}
+</form>
+        {% else %}
+        <form method="POST">
+            {% if w.qtype == 'fill' %}
+            <input name="answer" class="answer-input" placeholder="填空答案" required>
+            {% else %}
+            <textarea name="answer" rows="4" class="answer-input" placeholder="解答" required></textarea>
+            {% endif %}
+            <button class="btn primary">{% if idx + 1 >= total %}完成，看结果{% else %}下一题{% endif %}</button>
+        {% from '_subq_macros.html' import subq_block %}{% if parts_of is defined and parts_of(w) %}{{ subq_block(w, 'answer') }}{% endif %}
+</form>
+        {% endif %}
+
+        {% if mode == 'practice' and saved %}
+        <div class="result-box {% if saved.ok %}good{% else %}bad{% endif %}">
+            {% if saved.ok %}✅ 正确{% else %}❌ 错误（你的答案：{{ saved.ua }}）{% endif %}
+        </div>
+        {% elif mode == 'exam' %}
+        <p class="hint">🔒 考试模式：提交后不显示对错，全部答完统一出结果。</p>
+        {% endif %}
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script><script src="/static/subq.js"></script>
+</body>
+</html>

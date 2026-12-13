@@ -1,0 +1,195 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>题目审核</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🛡️ 题目审核</h1>
+        <div><a href="/index" class="btn-small">首页</a> <a href="/admin/qdel_page" class="btn-small">题目管理</a> <a href="/admin/contest_review" class="btn-small">🏆 比赛审核</a> <a href="/admin_users" class="btn-small warn">用户管理</a> <a href="/admin/user_policy" class="btn-small warn">功能与限速</a></div>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endif %}{% endwith %}
+
+    <!-- 批量审核操作栏 -->
+    <div class="batch-bar">
+        <label class="chk-all"><input type="checkbox" id="chkAll" onchange="toggleAll(this)"> 全选本页</label>
+        <span class="sel-count" id="selCount">已选 0 道</span>
+        <button type="button" class="btn-small" onclick="toggleAll2()">反选</button>
+        <button type="button" class="btn-small primary" onclick="askBatch('pass_bank')">✅ 批量通过（并入主题库）</button>
+        <button type="button" class="btn-small" onclick="askBatch('pass')">✅ 仅批量通过</button>
+        <button type="button" class="btn-small reject" onclick="askBatchReject()">❌ 批量拒绝</button>
+    </div>
+    <p class="hint">
+        「通过」= 题目变成已审核状态；<b>只有加入主题库后，公共区所有人才能看到</b>（管理员/副管理员发的题会自动入主题库）。
+        拒绝会直接删除题目并清除其答题记录，不可撤销。
+    </p>
+
+    <form method="GET" class="filter-bar">
+        <select name="subject">
+            <option value="">全部科目</option>
+            {% for s in subjects %}<option {% if s.subject==subject %}selected{% endif %}>{{ s.subject }}</option>{% endfor %}
+        </select>
+        <input name="kw" placeholder="搜索题名/题干" value="{{ kw }}">
+        <button>筛选</button>
+        {% if subject or kw %}<a href="/admin" class="btn-small">清空</a>{% endif %}
+    </form>
+
+    {% for q in pending %}
+    <div class="question">
+        <div class="q-head">
+            <input type="checkbox" class="qchk" value="{{ q.id }}" onchange="updCount()">
+            <span class="q-no">{{ fmt_qid(q.id) }}</span>
+            <b>{{ q.title }}</b>
+        </div>
+        <div class="meta-row">
+            <span class="tag subject">{{ q.subject }}</span>
+            <span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span>
+            <span class="tag qtype-{{ q.qtype }}">{{ QTYPE[q.qtype] }}</span>
+            <span class="meta-info">{{ q.uploader }} · {{ q.upload_time }}</span>
+        </div>
+        <p class="q-text">{{ q.question }}</p>
+        <small>A.{{ q.option_a }} ｜ B.{{ q.option_b }} ｜ C.{{ q.option_c }} ｜ D.{{ q.option_d }}</small>
+        <p class="meta-info">正确答案：<b>{{ q.answer }}</b>{% if q.explanation or exp_img_urls(q) %} ｜ 解析：{{ q.explanation }}{{ exp_imgs(exp_img_urls(q)) }}{% endif %}</p>
+        <div style="margin-top:10px">
+            <a href="/admin/{{ q.id }}/pass" class="btn-small">✅ 通过</a>
+            <a href="/admin/{{ q.id }}/reject" class="btn-small reject">❌ 拒绝</a>
+            <button type="button" class="btn-small" onclick="askOne('pass_bank', {{ q.id }}, '{{ q.title }}')">通过并入主题库</button>
+        </div>
+    </div>
+    {% else %}
+    <p class="empty">暂无待审题目</p>
+    {% endfor %}
+</div>
+
+<!-- 批量通过确认 -->
+<div id="bPassMask" class="mask" style="display:none" onclick="hideBatchPass()">
+    <div class="mask-box" onclick="event.stopPropagation()">
+        <h3 id="bpTitle">批量通过题目</h3>
+        <p class="hint" id="bpHint"></p>
+        <p>即将处理以下 <b id="bpCount">0</b> 道题目：</p>
+        <div class="bd-list" id="bpList"></div>
+        <form method="POST" action="/admin/moderate_batch" id="bpForm">
+            <div class="mask-ops">
+                <button type="button" onclick="hideBatchPass()">取消</button>
+                <button type="submit" class="primary" id="bpSubmit">确认</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 批量拒绝确认 -->
+<div id="bRejMask" class="mask" style="display:none" onclick="hideBatchReject()">
+    <div class="mask-box" onclick="event.stopPropagation()">
+        <h3>批量拒绝题目</h3>
+        <p class="warn-text">即将<b>删除</b>以下 <b id="brCount">0</b> 道题目（含其答题记录，不可撤销）：</p>
+        <div class="bd-list" id="brList"></div>
+        <form method="POST" action="/admin/moderate_batch" id="brForm">
+            <input type="hidden" name="action" value="reject">
+            <input name="reason" placeholder="拒绝原因（可选，便于留痕）">
+            <div class="mask-ops">
+                <button type="button" onclick="hideBatchReject()">取消</button>
+                <button type="submit" class="primary">确认拒绝并删除</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function getBoxes(){ return Array.prototype.slice.call(document.querySelectorAll('.qchk')); }
+function updCount(){
+    var n = getBoxes().filter(function(b){ return b.checked; }).length;
+    var el = document.getElementById('selCount');
+    if(el) el.textContent = '已选 ' + n + ' 道';
+    var all = document.getElementById('chkAll');
+    var boxes = getBoxes();
+    if(all) all.checked = boxes.length > 0 && boxes.every(function(b){ return b.checked; });
+}
+function toggleAll(src){
+    getBoxes().forEach(function(b){ b.checked = src.checked; });
+    updCount();
+}
+function toggleAll2(){
+    getBoxes().forEach(function(b){ b.checked = !b.checked; });
+    updCount();
+}
+function selNames(){
+    var out = [];
+    getBoxes().filter(function(b){ return b.checked; }).forEach(function(b){
+        var box = b.parentNode.parentNode;
+        var t = box.querySelector('b');
+        out.push({id: b.value, name: (t ? t.textContent.trim() : ('#' + b.value))});
+    });
+    return out;
+}
+function fillList(elId, items){
+    var list = document.getElementById(elId);
+    list.innerHTML = '';
+    items.slice(0, 30).forEach(function(it){
+        var d = document.createElement('div');
+        d.className = 'bd-item';
+        d.textContent = '• ' + it.name;
+        list.appendChild(d);
+    });
+    if(items.length > 30){
+        var m = document.createElement('div');
+        m.className = 'bd-item';
+        m.textContent = '… 等共 ' + items.length + ' 道';
+        list.appendChild(m);
+    }
+}
+function addIds(form, items){
+    Array.prototype.slice.call(form.querySelectorAll('input[name=qids]')).forEach(function(n){ n.remove(); });
+    items.forEach(function(it){
+        var h = document.createElement('input');
+        h.type = 'hidden'; h.name = 'qids'; h.value = it.id;
+        form.appendChild(h);
+    });
+}
+function askBatch(act){
+    var items = selNames();
+    if(items.length === 0){ alert('请先勾选要审核的题目'); return; }
+    var form = document.getElementById('bpForm');
+    Array.prototype.slice.call(form.querySelectorAll('input[name=action]')).forEach(function(n){ n.remove(); });
+    var a = document.createElement('input');
+    a.type = 'hidden'; a.name = 'action'; a.value = act;
+    form.appendChild(a);
+    addIds(form, items);
+    document.getElementById('bpCount').textContent = items.length;
+    document.getElementById('bpTitle').textContent = (act === 'pass_bank') ? '批量通过并加入主题库' : '批量通过题目';
+    document.getElementById('bpHint').textContent = (act === 'pass_bank')
+        ? '通过后这些题目会立即对公共区所有人可见。'
+        : '通过后题目变为已审核状态，但不会自动进入主题库（公共区仍看不到）。';
+    fillList('bpList', items);
+    document.getElementById('bPassMask').style.display = 'flex';
+}
+function hideBatchPass(){ document.getElementById('bPassMask').style.display = 'none'; }
+function askOne(act, id, title){
+    var form = document.getElementById('bpForm');
+    Array.prototype.slice.call(form.querySelectorAll('input[name=action]')).forEach(function(n){ n.remove(); });
+    var a = document.createElement('input');
+    a.type = 'hidden'; a.name = 'action'; a.value = act;
+    form.appendChild(a);
+    addIds(form, [{id: id, name: title}]);
+    document.getElementById('bpCount').textContent = 1;
+    document.getElementById('bpTitle').textContent = '通过并加入主题库';
+    document.getElementById('bpHint').textContent = '通过后该题会立即对公共区所有人可见。';
+    fillList('bpList', [{id: id, name: title}]);
+    document.getElementById('bPassMask').style.display = 'flex';
+}
+function askBatchReject(){
+    var items = selNames();
+    if(items.length === 0){ alert('请先勾选要拒绝的题目'); return; }
+    var form = document.getElementById('brForm');
+    addIds(form, items);
+    document.getElementById('brCount').textContent = items.length;
+    fillList('brList', items);
+    document.getElementById('bRejMask').style.display = 'flex';
+}
+function hideBatchReject(){ document.getElementById('bRejMask').style.display = 'none'; }
+updCount();
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

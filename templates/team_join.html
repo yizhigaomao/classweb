@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>申请加入 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>📨 申请加入「{{ t.name }}」</h1><a href="/teams" class="btn-small">← 团队列表</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+{% if pending %}
+<p class="hint">⏳ 你已提交过申请，请等待创建者或团队管理员审核。</p>
+{% else %}
+<p class="hint">加入需要审核。写一句自我介绍或理由，能提高通过率。</p>
+<form method="POST">
+<p><b>申请理由</b><br><textarea name="message" rows="4" class="answer-input" placeholder="选填，如：我想和大家一起刷数学压轴题"></textarea></p>
+<button class="btn primary">提交申请</button>
+</form>
+{% endif %}
+</div>
+
+{% if t.description %}
+<div class="card section"><h3>团队简介</h3><p>{{ t.description }}</p></div>
+{% endif %}
+</div>
+<script src="/static/theme.js"></script></body></html>

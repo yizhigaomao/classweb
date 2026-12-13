@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>内部题单 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>📋 {{ t.name }} · 内部题单</h1>
+<a href="/team/{{ tid }}/sets/new" class="btn-small primary">➕ 新建内部题单</a>
+<a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+{% for s in rows %}
+<div class="card section">
+<b><a href="/set/{{ s.id }}">{{ s.name }}</a></b>
+{% if s.description %}<p class="hint">{{ s.description }}</p>{% endif %}
+{% if can_manage %}<a href="/set/{{ s.id }}/delete" class="btn-small danger" onclick="return confirm('删除该内部题单？')">🗑 删除</a>{% endif %}
+</div>
+{% else %}
+<div class="card section"><p class="empty">还没有内部题单</p></div>
+{% endfor %}
+</div>
+</body></html>

@@ -1,0 +1,13 @@
+{# EXP_IMG_V1：解析配图渲染宏。传入解析配图 URL 数组（用 exp_img_urls 生成），最多3张。
+   用法：{% from '_exp_images.html' import exp_imgs %}{{ exp_imgs(exp_img_urls(row)) }} #}
+{% macro exp_imgs(urls) -%}
+{%- if urls -%}
+<div class="exp-imgs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+  {%- for u in urls -%}
+  <a href="{{ u }}" target="_blank" rel="noopener" title="点击查看大图">
+    <img src="{{ u }}" alt="解析配图{{ loop.index }}" style="max-width:220px;max-height:220px;border:1px solid #d6d9e0;border-radius:8px;cursor:zoom-in">
+  </a>
+  {%- endfor -%}
+</div>
+{%- endif -%}
+{%- endmacro %}

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body class="ev-body">
+{% include '_navbar.html' %}
+
+{# 活动页舞台：管理员上传的 HTML 铺满导航栏以下整屏；没上传时用内置圣诞树。 #}
+<div class="ev-stage{% if not has_html %} ev-stage-fallback{% endif %}" id="evStage">
+  {% if has_html %}
+  <iframe class="ev-frame" id="evFrame" title="{{ title }}" src="/event/{{ slug }}/raw"
+          sandbox="allow-scripts allow-modals allow-forms allow-popups allow-downloads"></iframe>
+  {% else %}
+  <div class="ev-fb">
+    <svg class="ev-tree" viewBox="0 0 320 430" aria-hidden="true">
+      <defs>
+        <linearGradient id="evTier" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1f6b52"/><stop offset="1" stop-color="#08301f"/>
+        </linearGradient>
+
+        {# 每条寄语挂一件小挂饰：全部以 (0,0) 为中心，约 20x20，颜色取 currentColor #}
+        <g id="evO-ball">
+          <rect x="-2.6" y="-13" width="5.2" height="4" rx="1.4" fill="#ffe9a8"/>
+          <circle r="7.6" fill="currentColor"/>
+          <ellipse cx="-2.6" cy="-3" rx="2.4" ry="3.2" fill="#fff" opacity=".45"/>
+        </g>
+        <g id="evO-star">
+          <rect x="-2" y="-13.4" width="4" height="4" rx="1.2" fill="#ffe9a8"/>
+          <polygon points="0,-10 2.9,-3.4 10,-2.7 4.7,2 6.2,9 0,5.4 -6.2,9 -4.7,2 -10,-2.7 -2.9,-3.4" fill="currentColor"/>
+        </g>
+        <g id="evO-bell">
+          <rect x="-2.2" y="-13" width="4.4" height="3.6" rx="1.2" fill="#ffe9a8"/>
+          <path d="M0 -9 C-7 -9 -8 -2 -8 2 L-9.6 6 L9.6 6 L8 2 C8 -2 7 -9 0 -9 Z" fill="currentColor"/>
+          <circle cx="0" cy="8.6" r="2.4" fill="currentColor"/>
+          <path d="M0 -9 L0 6" stroke="#fff" stroke-width="1" opacity=".22"/>
+        </g>
+        <g id="evO-sock">
+          <rect x="-2.2" y="-13.2" width="4.4" height="3.4" rx="1.2" fill="#ffe9a8"/>
+          <path d="M-5 -10 L5 -10 L5 1 C5 8 2 12 -2.6 12 C-7.4 12 -9.4 8.6 -7.6 5.4 L-5 1 Z" fill="currentColor"/>
+          <rect x="-5.4" y="-10" width="10.8" height="4.2" rx="1.6" fill="#fff" opacity=".92"/>
+        </g>
+        <g id="evO-ginger">
+          <circle cy="-9.4" r="3.6" fill="currentColor"/>
+          <path d="M-5.4 -4.6 C-3 -5.6 3 -5.6 5.4 -4.6 L4.4 3 C2 4  -2 4 -4.4 3 Z" fill="currentColor"/>
+          <path d="M-4.6 -3.6 L-9.6 -6.4 M4.6 -3.6 L9.6 -6.4 M-4.2 2.2 L-8.6 8.4 M4.2 2.2 L8.6 8.4" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+          <circle cx="-1.4" cy="-10.2" r=".9" fill="#3a2410"/><circle cx="1.4" cy="-10.2" r=".9" fill="#3a2410"/>
+        </g>
+        <g id="evO-cane">
+          <path d="M2 -8.6 C2 -12 6.4 -13.6 8.4 -11.4 C10 -9.6 9 -7 7.4 -6.4 L-1 9" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M2 -8.6 C2 -12 6.4 -13.6 8.4 -11.4 C10 -9.6 9 -7 7.4 -6.4 L-1 9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2.4 3.4" opacity=".9"/>
+        </g>
+        <g id="evO-gift">
+          <rect x="-8" y="-5.6" width="16" height="12.4" rx="2" fill="currentColor"/>
+          <rect x="-2" y="-5.6" width="4" height="12.4" fill="#ffe9a8"/>
+          <rect x="-9.4" y="-9" width="18.8" height="4.6" rx="1.4" fill="currentColor"/>
+          <rect x="-2" y="-9" width="4" height="4.6" fill="#ffe9a8"/>
+          <ellipse cx="-4.6" cy="-10.6" rx="3.4" ry="2.2" fill="none" stroke="#ffe9a8" stroke-width="1.8"/>
+          <ellipse cx="4.6" cy="-10.6" rx="3.4" ry="2.2" fill="none" stroke="#ffe9a8" stroke-width="1.8"/>
+        </g>
+        <g id="evO-flake">
+          <path d="M0 -10 L0 10 M-8.6 -5 L8.6 5 M-8.6 5 L8.6 -5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle r="3" fill="#fff" opacity=".85"/>
+        </g>
+      </defs>
+      <ellipse cx="160" cy="392" rx="96" ry="14" fill="#dceaf8" opacity=".28"/>
+      <rect x="146" y="356" width="28" height="38" rx="4" fill="#5a3b21"/>
+      <polygon points="160,150 258,368 62,368" fill="url(#evTier)"/>
+      <polygon points="160,86 232,252 88,252" fill="url(#evTier)"/>
+      <polygon points="160,26 206,158 114,158" fill="url(#evTier)"/>
+      <polygon points="160,6 172,30 160,54 148,30" fill="#ffe9a8"/>
+      <g>
+        <circle class="ev-light" cx="160" cy="88" r="6" fill="#ff6b6b"/>
+        <circle class="ev-light l2" cx="126" cy="130" r="6" fill="#ffe066"/>
+        <circle class="ev-light l3" cx="196" cy="128" r="6" fill="#6ee7ff"/>
+        <circle class="ev-light l2" cx="106" cy="206" r="6" fill="#8affc1"/>
+        <circle class="ev-light" cx="160" cy="188" r="6" fill="#ff8bd0"/>
+        <circle class="ev-light l3" cx="216" cy="204" r="6" fill="#ffe066"/>
+        <circle class="ev-light l3" cx="84" cy="300" r="6" fill="#6ee7ff"/>
+        <circle class="ev-light" cx="140" cy="292" r="6" fill="#ff6b6b"/>
+        <circle class="ev-light l2" cx="200" cy="296" r="6" fill="#8affc1"/>
+        <circle class="ev-light l2" cx="236" cy="330" r="6" fill="#ff8bd0"/>
+        <circle class="ev-light" cx="96" cy="342" r="6" fill="#ffe066"/>
+      </g>
+      {# 寄语挂件层：每条寄语挂一件，由脚本按树形铺开 #}
+      <g class="ev-orns" id="evOrn"></g>
+    </svg>
+    <div class="ev-fb-cap">
+      <h2>圣诞快乐</h2>
+      <p>写下一句寄语，把它挂到树上</p>
+      <p class="ev-fb-note" id="evFbNote">{% if total %}树上已经挂了 <b>{{ total }}</b> 件小挂饰{% else %}树上还空着，来做第一个吧{% endif %}</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{# 底部长条按钮：不遮挡中间的树，只占底部一条 #}
+<div class="ev-dock">
+  <button type="button" class="ev-cta" id="evOpen">
+    <span>🎄</span>
+    <span id="evCtaTxt">{% if mine %}我的寄语 · 看看寄语墙{% else %}写下你的圣诞寄语{% endif %}</span>
+    <span class="ev-badge" id="evCount">{{ total }}</span>
+  </button>
+</div>
+
+<div class="ev-sheet" id="evSheet" aria-hidden="true">
+  <div class="ev-card" role="dialog" aria-modal="true" aria-label="圣诞寄语">
+    <button type="button" class="ev-x" id="evClose" aria-label="关闭">✕</button>
+    <h3 class="ev-h3">🎄 写下你的圣诞寄语</h3>
+    <p class="ev-sub">一句话就好，最多 {{ msg_max }} 字。写完立刻送 <b>圣诞主题</b> + <b>🪙{{ reward_coins }} 学币</b>。</p>
+
+    <div id="evFormBox"{% if mine %} style="display:none"{% endif %}>
+      <textarea id="evTa" class="ev-ta" maxlength="{{ msg_max }}" placeholder="例如：希望明年这个时候，我们还在同一间教室刷题。">{{ mine.content if mine else '' }}</textarea>
+      <div class="ev-row">
+        <span class="ev-count"><b id="evCnt">0</b>/{{ msg_max }}</span>
+        <button type="button" class="ev-send" id="evSend">挂到树上 🎄</button>
+      </div>
+      <p class="ev-err" id="evErr" style="display:none"></p>
+    </div>
+
+    <div id="evDone"{% if not mine %} style="display:none"{% endif %}>
+      <div class="ev-reward">🎁 已送出：🎄 圣诞主题 + 🪙 {{ reward_coins }} 学币</div>
+      <div class="ev-mine">
+        <b>{{ current_user.name or current_user.student_id }}</b>
+        <p id="evMineTxt">{{ mine.content if mine else '' }}</p>
+      </div>
+      <button type="button" class="ev-edit" id="evEdit">改一改这句</button>
+    </div>
+
+    <h4 class="ev-h4">寄语墙{% if revealed %} <span class="ev-tag">全站可见</span>{% endif %}</h4>
+    {% if revealed %}
+      <div class="ev-wall" id="evWall">
+        {% for m in wall %}
+        <div class="ev-msg"><b>{{ m.user_name }}</b><p>{{ m.content }}</p><time>{{ m.created_at }}</time></div>
+        {% endfor %}
+        {% if not wall %}<p class="ev-empty">还没有人写，来做第一个吧。</p>{% endif %}
+      </div>
+    {% else %}
+      <div class="ev-locked" id="evLocked">
+        <div class="ev-lock-ico">🌙</div>
+        <p>已有 <b id="evLockedN">{{ total }}</b> 位同学把寄语挂上了树</p>
+        <p class="ev-sub">到 <b>{{ reveal_at }}</b> 圣诞夜开启，全站一起看。</p>
+      </div>
+    {% endif %}
+    {% if admin_preview %}
+    <p class="ev-sub">🔧 你是管理员，已提前看到全部 {{ total }} 条寄语。</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+(function(){
+  var SLUG = {{ slug|tojson }};
+  var MAX = {{ msg_max }};
+  var REVEALED = {{ 'true' if revealed else 'false' }};
+  var HAS_MINE = {{ 'true' if mine else 'false' }};
+
+  /* ---- 树上挂件：一条寄语 = 一件小挂饰 ---- */
+  var ORN_TOTAL = {{ total }};
+  var ORN_MAX = 34;
+  var ORN_ROWS = [[105,1],[128,2],[152,3],[176,3],[202,4],[232,4],[264,5],[298,5],[334,6]];
+  var ORN_KINDS = ['ball','star','bell','sock','ginger','cane','gift','flake'];
+  var ORN_COLORS = ['#ff6b6b','#ffe066','#6ee7ff','#8affc1','#ff8bd0','#ffd479','#c8a2ff','#ffffff'];
+  var ORN_SPOTS = (function(){
+    var out = [];
+    for (var r = 0; r < ORN_ROWS.length; r++){
+      var y = ORN_ROWS[r][0], n = ORN_ROWS[r][1], hw = 0;
+      if (y >= 150) hw = Math.max(hw, (y-150)/218*98);
+      if (y >= 86 && y <= 252) hw = Math.max(hw, (y-86)/166*72);
+      if (y >= 26 && y <= 158) hw = Math.max(hw, (y-26)/132*46);
+      hw = hw * 0.66;
+      for (var i = 0; i < n; i++){
+        var x = (n === 1) ? 160 : 160 - hw + (2*hw) * (i/(n-1));
+        out.push([x, y]);
+      }
+    }
+    return out;
+  })();
+  function pickSpots(n){
+    var all = ORN_SPOTS.length, used = {}, out = [];
+    if (n >= all) return ORN_SPOTS.slice();
+    for (var i = 0; i < n; i++){
+      var idx = (n === 1) ? Math.floor(all/2) : Math.round(i * (all-1) / (n-1));
+      var d = 1;
+      while (used[idx]){ idx = (idx + d < all && !used[idx+d]) ? idx+d : Math.max(0, idx-d); d++; }
+      used[idx] = 1;
+      out.push(ORN_SPOTS[idx]);
+    }
+    return out;
+  }
+  function renderOrns(n){
+    var g = document.getElementById('evOrn');
+    if (!g) return;
+    var spots = pickSpots(Math.min(n, ORN_MAX)), html = '';
+    for (var i = 0; i < spots.length; i++){
+      var kind = ORN_KINDS[i % ORN_KINDS.length];
+      var col = ORN_COLORS[(i*3) % ORN_COLORS.length];
+      var sc = 0.82 + ((i*5) % 4) * 0.09;
+      var dl = ((i*7) % 10) * 0.26;
+      html += '<g transform="translate(' + spots[i][0].toFixed(1) + ',' + spots[i][1].toFixed(1) + ')">' +
+              '<g class="ev-orn" style="animation-delay:' + dl.toFixed(2) + 's">' +
+              '<use href="#evO-' + kind + '" transform="scale(' + sc.toFixed(2) + ')" color="' + col + '"/></g></g>';
+    }
+    g.innerHTML = html;
+    var note = document.getElementById('evFbNote');
+    if (note){
+      note.innerHTML = n ? ('树上已经挂了 <b>' + n + '</b> 件小挂饰' +
+                            (n > ORN_MAX ? '（树上展示前 ' + ORN_MAX + ' 件）' : ''))
+                         : '树上还空着，来做第一个吧';
+    }
+  }
+  renderOrns(ORN_TOTAL);
+
+  /* ---- 舞台顶到导航栏下沿（导航栏高度随横/竖栏与窄屏变化） ---- */
+  function syncTop(){
+    var nav = document.querySelector('.navbar');
+    var h = nav ? nav.getBoundingClientRect().height : 60;
+    document.documentElement.style.setProperty('--ev-top', Math.round(h) + 'px');
+  }
+  syncTop();
+  window.addEventListener('resize', syncTop);
+  window.addEventListener('orientationchange', function(){ setTimeout(syncTop, 120); });
+
+  var sheet = document.getElementById('evSheet');
+  var openBtn = document.getElementById('evOpen');
+  var closeBtn = document.getElementById('evClose');
+  var ta = document.getElementById('evTa');
+  var cnt = document.getElementById('evCnt');
+  var send = document.getElementById('evSend');
+  var err = document.getElementById('evErr');
+  var formBox = document.getElementById('evFormBox');
+  var done = document.getElementById('evDone');
+  var mineTxt = document.getElementById('evMineTxt');
+  var ctaTxt = document.getElementById('evCtaTxt');
+  var countEl = document.getElementById('evCount');
+  var lockedN = document.getElementById('evLockedN');
+
+  function openSheet(){
+    sheet.classList.add('on');
+    sheet.setAttribute('aria-hidden','false');
+    if (formBox.style.display !== 'none' && ta) setTimeout(function(){ ta.focus(); }, 60);
+  }
+  function closeSheet(){
+    sheet.classList.remove('on');
+    sheet.setAttribute('aria-hidden','true');
+  }
+  openBtn.addEventListener('click', openSheet);
+  closeBtn.addEventListener('click', closeSheet);
+  sheet.addEventListener('click', function(e){ if (e.target === sheet) closeSheet(); });
+  document.addEventListener('keydown', function(e){
+    if ((e.key === 'Escape' || e.keyCode === 27) && sheet.classList.contains('on')) closeSheet();
+  });
+
+  /* ---- 字数 ---- */
+  function refreshCnt(){ if (cnt && ta) cnt.textContent = String((ta.value || '').length); }
+  if (ta){ ta.addEventListener('input', refreshCnt); refreshCnt(); }
+
+  document.getElementById('evEdit').addEventListener('click', function(){
+    done.style.display = 'none';
+    formBox.style.display = '';
+    if (ta) { setTimeout(function(){ ta.focus(); }, 40); }
+  });
+
+  /* ---- 提交 ---- */
+  send.addEventListener('click', function(){
+    var txt = (ta.value || '').trim();
+    err.style.display = 'none';
+    if (!txt){ err.textContent = '写一句再提交吧'; err.style.display = 'block'; return; }
+    if (txt.length > MAX){ err.textContent = '最多 ' + MAX + ' 个字'; err.style.display = 'block'; return; }
+    send.disabled = true; send.textContent = '挂上去…';
+    var fd = new FormData();
+    fd.append('content', txt);
+    fetch('/api/event/' + SLUG + '/message', {method:'POST', body: fd, credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        send.disabled = false; send.textContent = '挂到树上 🎄';
+        if (!j || !j.ok){
+          err.textContent = (j && j.msg) || '提交失败，请稍后再试';
+          err.style.display = 'block';
+          return;
+        }
+        formBox.style.display = 'none';
+        done.style.display = '';
+        if (mineTxt) mineTxt.textContent = txt;
+        ctaTxt.textContent = '我的寄语 · 看看寄语墙';
+        if (j.first && j.theme_new){
+          err.style.display = 'block';
+          err.style.color = '#8affc1';
+          err.textContent = '🎉 圣诞主题已放进你的装扮，' + (j.coins||0) + ' 学币也到账了';
+        }
+        if (!REVEALED && lockedN){
+          var n = parseInt(lockedN.textContent || '0', 10) + (HAS_MINE ? 0 : 1);
+          if (!HAS_MINE) lockedN.textContent = String(n);
+        }
+        if (!HAS_MINE && countEl){
+          countEl.textContent = String(parseInt(countEl.textContent || '0', 10) + 1);
+        }
+        if (!HAS_MINE){ ORN_TOTAL += 1; renderOrns(ORN_TOTAL); }
+        HAS_MINE = true;
+      })
+      .catch(function(){
+        send.disabled = false; send.textContent = '挂到树上 🎄';
+        err.textContent = '网络不给力，再试一次';
+        err.style.display = 'block';
+      });
+  });
+
+  /* ---- 允许活动 HTML 反向唤起寄语面板：postMessage({__ev:1,type:'open'}) ---- */
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if (!d || d.__ev !== 1) return;
+    if (d.type === 'open') openSheet();
+    else if (d.type === 'close') closeSheet();
+  });
+  var fr = document.getElementById('evFrame');
+  if (fr){
+    fr.addEventListener('load', function(){
+      try{
+        fr.contentWindow.postMessage({__ev:1, type:'init', total: {{ total }},
+          mine: {{ 'true' if mine else 'false' }}, revealed: {{ 'true' if revealed else 'false' }}}, '*');
+      }catch(e){}
+    });
+  }
+})();
+</script>
+</body>
+</html>

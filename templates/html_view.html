@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HTML 作品</title><link rel="stylesheet" href="/static/style.css">
+<style>
+/* ===== 作品全屏：原生 Fullscreen API；不支持的浏览器（含 iOS Safari）降级为 fixed 铺满 ===== */
+.html-stage{position:relative}
+.fs-float{display:none;position:absolute;right:12px;top:12px;z-index:20;
+  padding:7px 15px;border:1px solid rgba(0,0,0,.25);border-radius:999px;
+  background:rgba(255,255,255,.93);color:#222;font-size:14px;line-height:1.2;cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.fs-float:hover{background:#fff}
+.html-stage:fullscreen,.html-stage:-webkit-full-screen,.html-stage.fs-fallback{
+  position:fixed;left:0;top:0;right:0;bottom:0;margin:0;padding:0;
+  width:100vw;height:100vh;height:100dvh;background:#fff;z-index:2147483647;overflow:hidden}
+.html-stage:fullscreen .fs-float,.html-stage:-webkit-full-screen .fs-float,
+.html-stage.fs-fallback .fs-float{display:block}
+.html-stage:fullscreen iframe.html-frame,.html-stage:-webkit-full-screen iframe.html-frame,
+.html-stage.fs-fallback iframe.html-frame{
+  position:absolute;left:0;top:0;width:100%!important;height:100%!important;
+  border:0!important;border-radius:0!important;background:#fff}
+body.html-fs-on{overflow:hidden}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="wrap">
+<div class="header"><h1>{{ h.title }}</h1>
+  <a class="btn-small" href="{% if h.team_id %}/team/{{ h.team_id }}/htmls{% else %}/htmls{% endif %}">← 列表</a>
+  <button type="button" class="btn-small" id="fsBtnTop" title="把作品内容铺满整个屏幕">⛶ 全屏显示</button></div>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+<p class="hint">by {{ owner.name or owner.student_id }} ｜ 浏览 {{ h.views or 0 }}
+{% if h.team_id %} ｜ 🔒 团队内部{% endif %}</p>
+{% if pending %}<p class="error">⏳ 该作品尚未通过审核，仅你和管理员可见。</p>{% endif %}
+
+{% set pstate = h.platform_state or 'none' %}
+{% if pstate != 'none' %}
+<div class="card" style="margin:10px 0;padding:12px 15px;background:linear-gradient(135deg,#eef4ff,#f6f0ff)">
+  {% if pstate == 'pending' %}
+    <b>🕓 平台申请审核中</b>
+    <p class="hint" style="margin:5px 0 0">该作品已提交为公开平台，等待主管理员审核。审核期间账号的平台名额已被占用。</p>
+  {% elif pstate == 'active' %}
+    <b>🌐 已发布为公开平台</b>
+    <p class="hint" style="margin:5px 0 0">
+      公开链接：<a href="/platform/{{ h.platform_key }}" target="_blank">/platform/{{ h.platform_key }}</a>
+      ｜ 无需登录网站即可使用 ｜ 所有人共用一份存档 ｜ 配额 {{ h.store_quota_mb or '默认' }}MB ｜ 并发上限 {{ h.max_concurrent or '不限' }}
+    </p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="ops">
+        {% set owner_kind = 'html' %}{% set owner_id = h.id %}{% set owner_team = h.team_id or 0 %}{% set owner_can = (h.owner_id == current_user.id) or current_user.is_admin %}
+            {% include '_owner_ops.html' %}
+<a class="btn-small" href="/html/{{ h.id }}/edit">✏️ 编辑</a>
+{% if (h.owner_id == current_user.id or current_user.is_admin) and not current_user.is_guest %}
+  {% if pstate == 'none' %}
+  <form method="POST" action="/html/{{ h.id }}/publish" style="display:inline" onsubmit="return confirm('发布为公开平台？\\n\\n· 所有人共用一份存档\\n· 提交后需主管理员审核\\n· 每个账号只能有一个平台（提交即占用名额）');">
+    <button class="btn-small primary">🚀 发布为平台</button></form>
+  {% elif pstate != 'none' %}
+  <form method="POST" action="/html/{{ h.id }}/unpublish" style="display:inline" onsubmit="return confirm('下架平台？下架后名额释放，公开链接立即失效。');">
+    <button class="btn-small warn">⬇️ 下架平台</button></form>
+  {% endif %}
+{% endif %}
+<form method="POST" action="/html/{{ h.id }}/delete" style="display:inline" onsubmit="return confirm('确定删除？')"><button class="btn-small danger">删除</button></form>
+</div>
+<div id="htmlStage" class="html-stage">
+<button type="button" id="fsBtnFloat" class="fs-float" title="退出全屏（Esc）">⛶ 退出全屏</button>
+<iframe class="html-frame" id="htmlFrame"
+        sandbox="allow-scripts allow-modals allow-forms allow-popups allow-downloads"
+        allowfullscreen allow="fullscreen"
+        src="/html/{{ h.id }}/raw"
+        style="width:100%;height:70vh;border:1px solid #ddd;border-radius:8px;background:#fff"></iframe>
+</div>
+<p class="hint">渲染于安全沙盒：无法读取本站登录状态，也无法跳转顶层页面。<br>
+<span id="liveBadge" style="font-weight:bold">🟡 连接中…</span>
+{% if h.live_sync %}同一作品的存档变化会实时同步到其他在线同学（事件驱动，非轮询）。{% else %}本作品未开启实时联机，纯单机存档（可在编辑页开启）。{% endif %}<br>
+💾 已启用<b>站内存档</b>：作品里的 localStorage 会自动存到服务器，换设备/清缓存都不丢。
+{% if h.shared_store %}<br>👥 本作品为<b>共享存档</b>：所有账号读写同一份数据{% if h.live_sync %}，改动实时互相可见{% endif %}。{% else %}<br>👤 每人各自一份存档{% if h.live_sync %}（实时同步作用于你自己账号的多设备）{% endif %}。{% endif %}<br>
+{% if h.live_sync %}开发者：作品内可监听 <code>window.addEventListener('storage:remote', ...)</code> 或定义 <code>window.onRemoteStore(data, rev, isRemote)</code> 来响应联机更新。<br>
+文件读写：作品内的「选择文件」导入、图片压缩、导出下载均可正常工作。若个别浏览器拦截了导出下载，平台会自动改由本站代为触发。{% endif %}<br>
+⛶ 点「全屏显示」可把作品铺满屏幕阅读/游玩（Esc 或右上角按钮退出）；作品内也可调用 <code>htmlFullscreen()</code> 切换。</p>
+<div id="hsErr" class="error" style="display:none"></div>
+<div class="ops"><form method="POST" action="/html/{{ h.id }}/storage_clear" style="display:inline" onsubmit="return confirm('清空你在该作品里的存档？')"><button class="btn-small danger">🗑️ 清空{% if h.shared_store %}共享存档（所有人）{% else %}我的存档{% endif %}</button></form></div>
+
+<script>
+(function(){
+  var HID = {{ h.id }};
+  var ME = {{ current_user.id }};
+  var frame = document.querySelector('iframe.html-frame');
+  if(!frame) return;
+  var _rev = 0;               // 服务端版本号（冲突检测用）
+  var _live = false;          // SSE 是否已连上
+  function send(msg){ try{ frame.contentWindow.postMessage(msg, '*'); }catch(e){} }
+  function fetchIt(data, ns){
+    ns = ns || 0;
+    return fetch('/api/html_store/' + HID, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({data: data, rev: (ns === 0 ? _rev : undefined), ns: ns})
+    }).then(function(r){ return r.json(); })
+      .then(function(j){ if(ns === 0 && j && j.rev) _rev = j.rev; return j; });
+  }
+  // ---- SSE 实时流：服务端有变化就推过来，无需轮询 ----
+  // 仅当作品开启了「实时联机」才建立长连接，否则不占服务器线程
+  var LIVE = {{ 1 if h.live_sync else 0 }};
+  var badge = document.getElementById('liveBadge');
+  function setLive(on, txt){
+    _live = on;
+    if(badge){ badge.textContent = on ? '🟢 实时联机' : (LIVE ? '🔴 未连接' : '⚪ 未开启'); badge.title = txt || ''; }
+  }
+  if(!LIVE){ setLive(false, '该作品未开启实时联机'); }
+  else {
+    try{
+      var es = new EventSource('/api/html_stream/' + HID);
+      es.addEventListener('init', function(ev){
+        var j = JSON.parse(ev.data);
+        _rev = j.rev || 0;
+        setLive(true, '已连接实时流');
+        send({__hs:1, hid:HID, type:'data', data: j.data || {}, rev:_rev, remote:false});
+      });
+      es.addEventListener('message', function(ev){
+        var j = JSON.parse(ev.data);
+        if(!j || j.hid !== HID) return;
+        if(j.ns === 1) return;   /* 会话数据不跨账号广播 */
+        _rev = j.rev || _rev;
+        // 别人改的才算远程更新；自己写的不重复打扰作品
+        var isRemote = (j.from !== ME);
+        send({__hs:1, hid:HID, type:'data', data: j.data || {}, rev:_rev, remote:isRemote});
+      });
+      es.onerror = function(){ setLive(false, '连接中断，浏览器会自动重连'); };
+    }catch(e){ setLive(false, '当前浏览器不支持实时流'); }
+  }
+  /* 下面的 message 监听必须无条件注册：
+     作品里的 localStorage 写入全靠它转发到 /api/html_store。
+     若只在开启实时联机时才注册，不开联机的作品就永远写不进服务器 ——
+     表现为"退出重进数据就没了"。 */
+  var saveTimer = null, pending = null, pendingNs = 0;
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if(!d || d.__hs !== 1 || d.hid !== HID) return;
+    if(e.source !== frame.contentWindow) return;
+    if(d.type === 'fs'){
+      /* 作品内部调用 htmlFullscreen() 时由父页代切全屏 */
+      var F = window.__HTML_FS__;
+      if(F){ if(d.on === false) F.leave(); else if(d.on === true) F.enter(); else F.toggle(); }
+      return;
+    }
+    if(d.type === 'ds'){
+      /* WORK_BACKEND_V1：站内作品通过 window.ds 调用本作品后端处理器。
+         hid 由父页面按当前作品拼装，iframe 无法伪造；身份取当前登录账号。 */
+      var fd = new FormData();
+      fd.append('op', d.op || 'call');
+      fd.append('payload', JSON.stringify(d.payload || {}));
+      fetch('/api/work_backend/' + HID + '/call', {method:'POST', credentials:'same-origin', body:fd})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          send({__hs:1, hid:HID, type:'dsresult', rid:d.rid, result:j || {ok:false,msg:'无响应'}});
+        })
+        .catch(function(){
+          send({__hs:1, hid:HID, type:'dsresult', rid:d.rid, result:{ok:false,msg:'后端服务连接失败'}});
+        });
+      return;
+    }
+    if(d.type === 'load'){
+      var _ns = (d.ns === 1) ? 1 : 0;
+      fetch('/api/html_store/' + HID + '?ns=' + _ns).then(function(r){ return r.json(); })
+        .then(function(j){
+          if(_ns === 0) _rev = (j && j.rev) || 0;
+          send({__hs:1, hid:HID, ns:_ns, type:'data', data:(j && j.data) || {}, rev:(j && j.rev) || 0, remote:false});
+        })
+        .catch(function(){});
+    } else if(d.type === 'download'){
+      // 作品内 blob 下载在沙盒里可能被拦，改由本站（同源）代为触发
+      try{
+        var txt = d.text || '';
+        var mime = (d.filename || '').toLowerCase().indexOf('.json') >= 0 ? 'application/json' : 'text/plain';
+        var blob = new Blob([txt], {type: mime + ';charset=utf-8'});
+        var u = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = u; a.download = d.filename || 'export.txt';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(u); }, 3000);
+      }catch(err){}
+    } else if(d.type === 'save'){
+      pending = d.data || {};
+      pendingNs = (d.ns === 1) ? 1 : 0;
+      // 紧急写入（关页面/切后台）：跳过 500ms 防抖，优先用 sendBeacon（页面卸载后仍能送达）
+      if(d.urgent){
+        if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
+        try{
+          if(navigator.sendBeacon){
+            var _blob = new Blob([JSON.stringify({data: pending, ns: pendingNs})], {type:'application/json'});
+            if(navigator.sendBeacon('/api/html_store/' + HID, _blob)) return;
+          }
+        }catch(err){}
+        fetchIt(pending, pendingNs).catch(function(){});
+        return;
+      }
+      if(saveTimer) return;
+      saveTimer = setTimeout(function(){
+        saveTimer = null;
+        fetchIt(pending, pendingNs).catch(function(){});
+      }, 500);
+    } else if(d.type === 'error'){
+      var box = document.getElementById('hsErr');
+      if(box){ box.style.display='block'; box.textContent = '⚠️ 作品脚本报错：' + d.msg; }
+    }
+  });
+})();
+</script>
+
+<script>
+/* ===== 作品全屏：点按钮把 iframe 铺满屏幕；不支持原生全屏的浏览器自动降级 ===== */
+(function(){
+  'use strict';
+  var stage = document.getElementById('htmlStage');
+  if(!stage) return;
+  var topBtn = document.getElementById('fsBtnTop');
+  var floatBtn = document.getElementById('fsBtnFloat');
+
+  function hasCl(el, c){
+    if(!el) return false;
+    if(el.classList) return el.classList.contains(c);
+    return (' ' + el.className + ' ').indexOf(' ' + c + ' ') >= 0;
+  }
+  function setCl(el, c, on){
+    if(!el) return;
+    if(el.classList){ if(on) el.classList.add(c); else el.classList.remove(c); return; }
+    var s = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ');
+    el.className = (s + (on ? ' ' + c : '')).replace(/^\s+|\s+$/g, '');
+  }
+  function fsEl(){
+    return document.fullscreenElement || document.webkitFullscreenElement ||
+           document.msFullscreenElement || null;
+  }
+  function nativeOn(){ return fsEl() === stage; }
+  function fallbackOn(){ return hasCl(stage, 'fs-fallback'); }
+  function anyOn(){ return nativeOn() || fallbackOn(); }
+  function sync(){
+    var on = anyOn();
+    if(topBtn) topBtn.textContent = on ? '⛶ 退出全屏' : '⛶ 全屏显示';
+    if(floatBtn) floatBtn.textContent = '⛶ 退出全屏';
+    setCl(document.body, 'html-fs-on', on);
+  }
+  function doFallback(){
+    if(anyOn()) return;
+    setCl(stage, 'fs-fallback', true);
+    sync();
+  }
+  var _nativeOK = false, _tried = false;
+  function enter(){
+    if(anyOn()) return;
+    _nativeOK = false; _tried = true;
+    var fn = stage.requestFullscreen || stage.webkitRequestFullscreen ||
+             stage.msRequestFullscreen || null;
+    if(fn){
+      try{
+        var p = fn.call(stage);
+        if(p && typeof p.then === 'function'){
+          p.then(function(){ _nativeOK = true; sync(); },
+                 function(){ if(!_nativeOK) doFallback(); });
+        }
+      }catch(e){ doFallback(); return; }
+      /* 老浏览器 requestFullscreen 返回 undefined：等一下，确实没进全屏就降级 */
+      setTimeout(function(){
+        if(_tried && !_nativeOK && !anyOn()) doFallback();
+      }, 600);
+    }else{
+      doFallback();
+    }
+  }
+  function leave(){
+    _tried = false;
+    if(nativeOn()){
+      var ex = document.exitFullscreen || document.webkitExitFullscreen ||
+               document.msExitFullscreen;
+      if(ex){
+        try{
+          var q = ex.call(document);
+          if(q && typeof q.catch === 'function') q.catch(function(){});
+        }catch(e){}
+      }
+    }
+    setCl(stage, 'fs-fallback', false);
+    sync();
+  }
+  function toggle(){ if(anyOn()) leave(); else enter(); }
+  if(topBtn) topBtn.onclick = toggle;
+  if(floatBtn) floatBtn.onclick = leave;
+  function onFsEvt(){ _nativeOK = true; sync(); }  /* 事件能触发就说明原生全屏可用 */
+  document.addEventListener('fullscreenchange', onFsEvt);
+  document.addEventListener('webkitfullscreenchange', onFsEvt);
+  document.addEventListener('msfullscreenchange', onFsEvt);
+  document.addEventListener('fullscreenerror', function(){ if(!anyOn()) doFallback(); });
+  document.addEventListener('keydown', function(e){
+    if((e.key === 'Escape' || e.keyCode === 27) && fallbackOn()) leave();
+  });
+  window.__HTML_FS__ = { enter: enter, leave: leave, toggle: toggle, isOn: anyOn };
+  sync();
+})();
+</script>
+</div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#dbeafe"/>
+    <stop offset="34%" stop-color="#c3d8f0"/>
+    <stop offset="66%" stop-color="#a8c6e6"/>
+    <stop offset="100%" stop-color="#e8f2fa"/>
+  </linearGradient>
+  <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+    <stop offset="0%" stop-color="#fffdf2" stop-opacity=".95"/>
+    <stop offset="45%" stop-color="#fff6d8" stop-opacity=".5"/>
+    <stop offset="100%" stop-color="#fff6d8" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="farHill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#cddff0"/>
+    <stop offset="100%" stop-color="#e9f3fb"/>
+  </linearGradient>
+  <linearGradient id="snowGround" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#f7fbff"/>
+    <stop offset="100%" stop-color="#d6e6f4"/>
+  </linearGradient>
+  <linearGradient id="pine" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#3f6b63"/>
+    <stop offset="100%" stop-color="#25443f"/>
+  </linearGradient>
+  <radialGradient id="window" cx=".5" cy=".5" r=".5">
+    <stop offset="0%" stop-color="#fff2bf"/>
+    <stop offset="100%" stop-color="#ffcf6e"/>
+  </radialGradient>
+</defs>
+
+<!-- 天空 -->
+<rect width="1600" height="900" fill="url(#sky)"/>
+<!-- 冬日暖阳 -->
+<circle cx="1280" cy="170" r="250" fill="url(#sun)"/>
+<circle cx="1280" cy="170" r="54" fill="#fff8e3" opacity=".85"/>
+<!-- 稀疏雪花 -->
+<g fill="#ffffff" opacity=".85">
+  <circle cx="120" cy="90" r="3"/><circle cx="260" cy="160" r="2"/><circle cx="410" cy="70" r="3.5"/>
+  <circle cx="560" cy="190" r="2"/><circle cx="700" cy="110" r="3"/><circle cx="860" cy="60" r="2.5"/>
+  <circle cx="980" cy="200" r="3"/><circle cx="1120" cy="90" r="2"/><circle cx="1420" cy="120" r="3"/>
+  <circle cx="1520" cy="230" r="2.5"/><circle cx="180" cy="300" r="2"/><circle cx="640" cy="330" r="2.5"/>
+  <circle cx="1040" cy="360" r="2"/><circle cx="1360" cy="330" r="3"/><circle cx="340" cy="230" r="2"/>
+</g>
+
+<!-- 远山 -->
+<path d="M0 560 L190 430 L330 520 L520 380 L700 520 L880 410 L1060 530 L1260 400 L1430 520 L1600 440 L1600 700 L0 700 Z" fill="url(#farHill)"/>
+<path d="M520 380 L560 415 L600 392 L640 430 L700 520 L520 520 Z" fill="#ffffff" opacity=".75"/>
+<path d="M1260 400 L1300 435 L1340 412 L1380 450 L1430 520 L1260 520 Z" fill="#ffffff" opacity=".7"/>
+
+<!-- 远处松林剪影 -->
+<g fill="#8fb0a8" opacity=".75">
+  <path d="M70 600 L110 470 L150 600 Z"/><path d="M95 540 L110 490 L125 540 Z" fill="#cfe0ea"/>
+  <path d="M200 610 L245 460 L290 610 Z"/><path d="M225 545 L245 485 L265 545 Z" fill="#cfe0ea"/>
+  <path d="M350 605 L392 480 L434 605 Z"/><path d="M372 545 L392 495 L412 545 Z" fill="#cfe0ea"/>
+  <path d="M1490 610 L1535 470 L1580 610 Z"/><path d="M1515 545 L1535 492 L1555 545 Z" fill="#cfe0ea"/>
+  <path d="M1360 600 L1402 485 L1444 600 Z"/><path d="M1382 540 L1402 500 L1422 540 Z" fill="#cfe0ea"/>
+</g>
+
+<!-- 雪地 -->
+<path d="M0 640 Q400 600 800 650 T1600 630 L1600 900 L0 900 Z" fill="url(#snowGround)"/>
+<path d="M0 720 Q420 690 820 730 T1600 710 L1600 900 L0 900 Z" fill="#ffffff" opacity=".45"/>
+
+<!-- 暖灯小屋 -->
+<g transform="translate(1130 512)">
+  <rect x="0" y="70" width="150" height="110" fill="#8a6447"/>
+  <path d="M-18 72 L75 8 L168 72 Z" fill="#f4f9fe"/>
+  <path d="M-18 72 L75 8 L168 72 Z" fill="none" stroke="#b9d2e6" stroke-width="3"/>
+  <rect x="22" y="96" width="38" height="38" rx="4" fill="url(#window)"/>
+  <rect x="92" y="96" width="38" height="38" rx="4" fill="url(#window)"/>
+  <rect x="60" y="128" width="30" height="52" fill="#5b3f2c"/>
+  <rect x="128" y="24" width="20" height="34" fill="#7a5a44"/>
+  <ellipse cx="75" cy="182" rx="120" ry="18" fill="#fff8e0" opacity=".28"/>
+</g>
+
+<!-- 前景雪松 -->
+<g>
+  <path d="M250 760 L320 520 L390 760 Z" fill="url(#pine)"/>
+  <path d="M272 660 L320 545 L368 660 Z" fill="#eaf4fc"/>
+  <path d="M258 710 L320 585 L382 710 Z" fill="#eaf4fc" opacity=".9"/>
+  <rect x="312" y="755" width="16" height="40" fill="#6b4a34"/>
+
+  <path d="M520 800 L585 590 L650 800 Z" fill="url(#pine)"/>
+  <path d="M540 700 L585 612 L630 700 Z" fill="#eaf4fc"/>
+  <path d="M528 752 L585 640 L642 752 Z" fill="#eaf4fc" opacity=".9"/>
+  <rect x="577" y="795" width="16" height="40" fill="#6b4a34"/>
+
+  <path d="M60 790 L118 600 L176 790 Z" fill="url(#pine)"/>
+  <path d="M77 705 L118 622 L159 705 Z" fill="#eaf4fc"/>
+  <rect x="110" y="785" width="14" height="38" fill="#6b4a34"/>
+
+  <path d="M1480 800 L1545 585 L1610 800 Z" fill="url(#pine)"/>
+  <path d="M1500 700 L1545 608 L1590 700 Z" fill="#eaf4fc"/>
+  <rect x="1537" y="795" width="16" height="40" fill="#6b4a34"/>
+</g>
+
+<!-- 雪人（右下，仿松鼠的可爱点缀，纯装饰） -->
+<g transform="translate(1380 700)" opacity=".96">
+  <ellipse cx="0" cy="150" rx="86" ry="16" fill="#bcd4e8" opacity=".7"/>
+  <circle cx="0" cy="92" r="52" fill="#ffffff" stroke="#d3e4f2" stroke-width="2"/>
+  <circle cx="0" cy="30" r="36" fill="#ffffff" stroke="#d3e4f2" stroke-width="2"/>
+  <circle cx="-12" cy="26" r="4" fill="#2b3a46"/>
+  <circle cx="12" cy="26" r="4" fill="#2b3a46"/>
+  <path d="M0 32 L26 38 L0 42 Z" fill="#e8853a"/>
+  <rect x="-36" y="52" width="72" height="12" rx="6" fill="#c0453f"/>
+  <path d="M-6 62 L-14 96 L6 96 Z" fill="#c0453f"/>
+  <path d="M0 -6 L-40 -30 M0 -6 L40 -30" stroke="#6b4a34" stroke-width="5" stroke-linecap="round"/>
+  <rect x="-46" y="-40" width="92" height="8" rx="4" fill="#6b4a34"/>
+</g>
+</svg>

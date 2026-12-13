@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{% if editing %}编辑文章{% else %}发布文章{% endif %}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>{% if editing %}✏️ 编辑文章{% else %}✍️ 发布文章{% endif %}</h1>
+        <a href="/forum" class="btn-small">← 讨论区</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <form method="POST" enctype="multipart/form-data" class="card">
+        <label class="field">
+            <span>标题 <i>*</i></span>
+            <input name="title" placeholder="一句话概括" value="{{ p.title if p else '' }}" required>
+        </label>
+        <label class="field">
+            <span>正文 <i>*</i></span>
+            <textarea name="content" rows="14" placeholder="支持换行，写点什么吧..." required>{% if p %}{{ p.content }}{% endif %}</textarea>
+        </label>
+        <label class="field">
+            <span>配图（可选，最多 5 张，每张 ≤5MB）</span>
+            <input type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp,image/bmp">
+            <small class="hint">图片会自动追加到正文末尾，发布后仍可编辑调整位置。</small>
+        </label>
+        {% include '_copy_perm_fields.html' %}
+        <button type="submit" class="btn primary big">{% if editing %}保存修改{% else %}发布文章{% endif %}</button>
+    </form>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

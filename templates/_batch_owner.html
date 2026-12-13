@@ -1,0 +1,46 @@
+{# 批量改归属：勾选多条内容一次性移动归属。
+   用法：页面里给每行的复选框加 class="bochk" value="<id>"，
+        然后 {% set bo_kind = 'material' %}{% include '_batch_owner.html' %}
+   注意：必须在 conn.close() 之前拿到 owner_teams（由 context_processor 注入）。 #}
+{% if not ctx_locked %}
+{% set bo_bar = bo_bar|default(true) %}
+{% if bo_bar %}
+<div class="batch-bar">
+    <label class="chk-all"><input type="checkbox" id="boAll" onchange="boToggleAll(this)"> 全选本页</label>
+    <span class="sel-count" id="boCount">已选 0 项</span>
+    <button type="button" class="btn-small" onclick="boAsk('{{ bo_kind }}')">↔️ 批量改归属</button>
+</div>
+{% endif %}
+
+<div id="boMask" class="mask owner-mask" style="display:none"
+     onclick="if(event.target===this){boHide()}">
+  <div class="owner-box" onclick="event.stopPropagation()">
+    <h3>批量改归属</h3>
+    <p class="owner-sub">已选 <b id="boNum">0</b> 项。移到团队后仅该团队成员可见；移回公共区需重新审核。</p>
+    <form method="POST" action="/set_owner_batch" id="boForm">
+      <input type="hidden" name="kind" id="boKind" value="">
+      <div id="boIds"></div>
+
+      <label class="owner-opt bo-pub">
+        <input type="radio" name="team_id" value="0" checked>
+        <span>🌐 公共区（所有人可见）</span>
+      </label>
+      {% for t in owner_teams %}
+      <label class="owner-opt">
+        <input type="radio" name="team_id" value="{{ t.id }}">
+        <span>👥 {{ t.name }}（仅成员可见）</span>
+      </label>
+      {% endfor %}
+
+      {% if not owner_teams %}
+      <p class="owner-empty">你还没有可移入的团队（先加入或创建一个团队）</p>
+      {% endif %}
+
+      <div class="owner-btns">
+        <button type="submit" class="btn-small ok">确定移动</button>
+        <button type="button" class="btn-small" onclick="boHide()">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>HTML 作品</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="wrap">
+<div class="header"><h1>🧩 HTML 作品</h1><a class="btn-small primary" href="/html/new">➕ 发布作品</a></div>
+<p class="hint">发布 HTML 页面，通过审核后所有人可在站内直接查看运行效果（在安全沙盒中渲染，不会影响本站）。</p>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+
+{% if pend %}
+<div class="card">
+<h3>⏳ 待审核（{{ pend|length }}）</h3>
+{% for h in pend %}
+<div class="li"><b>{{ h.title }}</b> <span class="hint">by {{ h.uname }}</span>
+  <div class="ops"><a class="btn-small" href="/html/{{ h.id }}">预览</a>
+  <a class="btn-small primary" href="/html/{{ h.id }}/verify/pass">✓ 通过</a>
+  <a class="btn-small danger" href="/html/{{ h.id }}/verify/reject" onclick="return confirm('驳回并删除该作品？')">✗ 驳回</a></div></div>
+{% endfor %}</div>
+{% endif %}
+
+{% if plat_pend is defined and plat_pend %}
+<div class="card" style="border-color:#f0d9a8">
+<h3>🚀 待审平台（{{ plat_pend|length }}）</h3>
+<p class="hint" style="margin:0 0 8px">作者申请把作品发布为公开平台。通过后生成公开链接，可单独设置存档配额与并发上限。</p>
+{% for h in plat_pend %}
+<div class="li"><b>{{ h.title }}</b> <span class="hint">by {{ h.uname }}</span>
+  <form method="POST" action="/html/{{ h.id }}/platform_review" style="display:inline;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px">
+    <label class="hint" style="margin:0">存档配额 <input type="number" name="quota" min="1" max="68" value="1" style="width:64px"> MB</label>
+    <label class="hint" style="margin:0">并发上限 <input type="number" name="maxc" min="1" max="10000" value="20" style="width:70px"> 人</label>
+    <button class="btn-small primary" name="action" value="pass">✓ 通过并发布</button>
+    <button class="btn-small danger" name="action" value="reject" onclick="return confirm('驳回平台申请？名额将释放。')">✗ 驳回</button>
+  </form></div>
+{% endfor %}</div>
+{% endif %}
+
+{% if plat_live is defined and plat_live %}
+<div class="card" style="border-color:#b7d6b7">
+<h3>🌐 已上线平台（{{ plat_live|length }}）</h3>
+{% for h in plat_live %}
+<div class="li"><b><a href="/platform/{{ h.platform_key }}" target="_blank">{{ h.title }}</a></b>
+  <span class="hint">by {{ h.uname }}</span>
+  <form method="POST" action="/html/{{ h.id }}/platform_review" style="display:inline;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px">
+    <label class="hint" style="margin:0">配额 <input type="number" name="quota" min="1" max="68" value="{{ h.store_quota_mb or 1 }}" style="width:64px"> MB</label>
+    <label class="hint" style="margin:0">并发 <input type="number" name="maxc" min="1" max="10000" value="{{ h.max_concurrent or 20 }}" style="width:70px"> 人</label>
+    <button class="btn-small" name="action" value="config">💾 保存配置</button>
+  </form>
+  <form method="POST" action="/html/{{ h.id }}/unpublish" style="display:inline" onsubmit="return confirm('下架该平台？公开链接立即失效。')"><button class="btn-small warn">⬇️ 下架</button></form></div>
+{% endfor %}</div>
+{% endif %}
+
+<div class="card"><h3>🌐 公开作品</h3>
+{% if rows %}{% for h in rows %}
+<div class="li"><b><a href="/html/{{ h.id }}">{{ h.title }}</a></b> <span class="hint">by {{ h.uname }} ｜ 浏览 {{ h.views or 0 }}</span></div>
+{% endfor %}{% else %}<p class="hint">暂无已通过审核的作品。</p>{% endif %}</div>
+
+{% if mine %}<div class="card"><h3>📄 我发布的</h3>
+{% for h in mine %}<div class="li"><b><a href="/html/{{ h.id }}">{{ h.title }}</a></b>
+  {% if h.verified %}<span class="tag ok">已通过</span>{% else %}<span class="tag warn">待审核</span>{% endif %}
+  <div class="ops"><a class="btn-small" href="/html/{{ h.id }}/edit">编辑</a>
+  <form method="POST" action="/html/{{ h.id }}/delete" style="display:inline" onsubmit="return confirm('确定删除？')"><button class="btn-small danger">删除</button></form></div></div>
+{% endfor %}</div>{% endif %}
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

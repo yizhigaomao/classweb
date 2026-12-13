@@ -1,0 +1,69 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>原题 - {{ c.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>📖 {{ c.title }} — 原题</h1>
+        <a href="/contest/{{ c.id }}" class="btn-small">← 比赛首页</a>
+    </div>
+
+    <p class="hint">比赛已结束，可查看本场全部原题。答案与解析默认折叠，点击可展开对照。</p>
+
+    {% for p in problems %}
+    <div class="question card" id="p{{ p.id }}">
+        <p class="q-text">
+            <b>{{ loop.index }}.</b>
+            <span class="tag qtype-{{ p.qtype }}">{{ QTYPE[p.qtype] }}</span>
+            <span class="tag score">{{ p.score }}分</span>
+            {{ p.title }}
+            {% if p.ref_qid %}<span class="tag subject">题库 {{ fmt_qid(p.ref_qid) }}</span>{% endif %}
+        </p>
+        <p class="q-content">{{ p.content }}</p>
+        {% for im in pb_images(p) %}<img src="{{ im.url }}" class="q-img" alt="题干图片">{% endfor %}
+
+        {% if p.qtype == 'choice' %}
+            <div class="opt-list">
+                <p>A. {{ p.option_a }}</p>
+                <p>B. {{ p.option_b }}</p>
+                <p>C. {{ p.option_c }}</p>
+                <p>D. {{ p.option_d }}</p>
+            </div>
+        {% endif %}
+
+        <details class="ans-fold">
+            <summary>👁️ 查看答案{% if p.qtype != 'subjective' %}与解析{% endif %}</summary>
+            <div class="fold-body">
+                {% if p.qtype == 'choice' %}
+                    <p><b>正确答案：</b>{{ p.answer }}</p>
+                {% elif p.qtype == 'subjective' %}
+                    <p class="hint">本题为主观题，由判题者人工评分。</p>
+                {% else %}
+                    <p><b>参考答案：</b>{{ p.answer }}</p>
+                    {% if p.alt_answers %}
+                        <p class="hint">其他可接受答案：{{ p.alt_answers.replace('||', ' / ') }}</p>
+                    {% endif %}
+                {% endif %}
+                {% if p.explanation or exp_img_urls(p) %}<p><b>解析：</b>{{ p.explanation }}{{ exp_imgs(exp_img_urls(p)) }}</p>{% endif %}
+                {% if p.qtype == 'special' and p.judge_mode == 2 and p.rubric %}
+                    <p><b>给分点：</b></p>
+                    <ul>
+                    {% for line in p.rubric.splitlines() %}
+                        {% if line.strip() %}<li>{{ line }}</li>{% endif %}
+                    {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+    {% else %}
+    <p class="empty">本场比赛暂无题目</p>
+    {% endfor %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

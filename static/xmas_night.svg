@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#040915"/>
+      <stop offset="38%" stop-color="#0a1c32"/>
+      <stop offset="72%" stop-color="#12364f"/>
+      <stop offset="100%" stop-color="#1b4d6b"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff9e2" stop-opacity=".95"/>
+      <stop offset="45%" stop-color="#ffeeb8" stop-opacity=".22"/>
+      <stop offset="100%" stop-color="#ffeeb8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dceaf8"/>
+      <stop offset="100%" stop-color="#a9c6e0"/>
+    </linearGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#153150"/>
+      <stop offset="100%" stop-color="#0b2033"/>
+    </linearGradient>
+    <linearGradient id="treeFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d3a2e"/>
+      <stop offset="100%" stop-color="#071c17"/>
+    </linearGradient>
+    <radialGradient id="treeGlow" cx="50%" cy="40%" r="55%">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="#ffe9a8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="giftGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/>
+      <stop offset="100%" stop-color="#ffe9a8" stop-opacity="0"/>
+    </radialGradient>
+
+    <g id="pine">
+      <polygon points="0,-245 42,-168 22,-168 60,-118 34,-118 76,-62 10,-62 10,0 -10,0 -10,-62 -76,-62 -34,-118 -60,-118 -22,-168 -42,-168"/>
+    </g>
+
+    <!-- 礼盒：以 (0,0) 为左上角，41x34 基准，用 transform 缩放摆放 -->
+    <g id="gift">
+      <rect width="41" height="34" rx="3" fill="currentColor"/>
+      <rect x="16" width="9" height="34" fill="#f4d35e" opacity=".92"/>
+      <rect x="0" y="9" width="41" height="7" fill="#f4d35e" opacity=".85"/>
+      <ellipse cx="14" cy="4" rx="8" ry="5" fill="none" stroke="#f4d35e" stroke-width="3" opacity=".9"/>
+      <ellipse cx="27" cy="4" rx="8" ry="5" fill="none" stroke="#f4d35e" stroke-width="3" opacity=".9"/>
+      <rect x="18.5" y="0" width="4" height="6" rx="2" fill="#ffe9a8"/>
+    </g>
+  </defs>
+
+  <style>
+    /* 直接打开 SVG 时可见；作为背景图时浏览器会降级为静态，静态版本身也已带倾斜与星屑 */
+    @keyframes xgBob{
+      0%,100%{transform:translate(296px,774px) rotate(-7deg);}
+      50%    {transform:translate(296px,768px) rotate(-4deg);}
+    }
+    @keyframes xgTwinkle{
+      0%,100%{opacity:.25;}
+      50%    {opacity:1;}
+    }
+    .x-gift-live{animation:xgBob 4.6s ease-in-out infinite;transform-box:view-box;}
+    .x-spark{animation:xgTwinkle 2.4s ease-in-out infinite;}
+    .x-spark.s2{animation-delay:.8s;}
+    .x-spark.s3{animation-delay:1.6s;}
+  </style>
+
+  <!-- 夜空 -->
+  <rect width="1600" height="900" fill="url(#sky2)"/>
+
+  <!-- 星星 -->
+  <g fill="#ffffff">
+    <circle cx="90" cy="70" r="1.6" opacity=".85"/><circle cx="180" cy="140" r="1.1" opacity=".55"/>
+    <circle cx="265" cy="58" r="1.9" opacity=".9"/><circle cx="340" cy="196" r="1.2" opacity=".5"/>
+    <circle cx="430" cy="92" r="1.4" opacity=".7"/><circle cx="505" cy="38" r="1.1" opacity=".6"/>
+    <circle cx="580" cy="160" r="1.7" opacity=".8"/><circle cx="655" cy="76" r="1.2" opacity=".5"/>
+    <circle cx="740" cy="132" r="1.5" opacity=".75"/><circle cx="820" cy="52" r="1.8" opacity=".85"/>
+    <circle cx="905" cy="178" r="1.1" opacity=".45"/><circle cx="985" cy="96" r="1.6" opacity=".8"/>
+    <circle cx="1065" cy="42" r="1.2" opacity=".55"/><circle cx="1140" cy="152" r="1.9" opacity=".9"/>
+    <circle cx="1225" cy="84" r="1.3" opacity=".6"/><circle cx="1300" cy="188" r="1.1" opacity=".45"/>
+    <circle cx="1385" cy="62" r="1.7" opacity=".85"/><circle cx="1465" cy="146" r="1.2" opacity=".55"/>
+    <circle cx="1540" cy="86" r="1.5" opacity=".7"/><circle cx="60" cy="238" r="1.1" opacity=".4"/>
+    <circle cx="215" cy="286" r="1.3" opacity=".45"/><circle cx="395" cy="256" r="1.0" opacity=".35"/>
+    <circle cx="700" cy="238" r="1.2" opacity=".4"/><circle cx="880" cy="268" r="1.0" opacity=".35"/>
+    <circle cx="1180" cy="252" r="1.3" opacity=".45"/><circle cx="1420" cy="272" r="1.1" opacity=".4"/>
+    <circle cx="1520" cy="214" r="1.4" opacity=".55"/><circle cx="300" cy="120" r="1.0" opacity=".35"/>
+    <circle cx="480" cy="212" r="1.0" opacity=".3"/><circle cx="1010" cy="206" r="1.2" opacity=".4"/>
+    <circle cx="1290" cy="330" r="1.0" opacity=".3"/><circle cx="1500" cy="368" r="1.2" opacity=".35"/>
+  </g>
+
+  <!-- 月亮：移到主树右上方，让树右半身落在月光里 -->
+  <circle cx="1400" cy="150" r="128" fill="url(#moonGlow)"/>
+  <circle cx="1400" cy="150" r="34" fill="#fff6da" opacity=".92"/>
+  <circle cx="1388" cy="142" r="6" fill="#f0e3ba" opacity=".5"/>
+  <circle cx="1410" cy="162" r="4" fill="#f0e3ba" opacity=".4"/>
+
+  <!-- 远山 -->
+  <path d="M0 560 L160 470 L300 540 L430 462 L560 548 L700 486 L840 552 L980 470 L1120 546 L1260 482 L1400 552 L1520 496 L1600 552 L1600 700 L0 700 Z" fill="url(#hillFar)" opacity=".85"/>
+
+  <!-- 雪地 -->
+  <path d="M0 660 C220 622 380 668 560 646 C760 622 900 672 1090 650 C1270 630 1440 668 1600 640 L1600 900 L0 900 Z" fill="url(#ground)"/>
+
+  <!-- 远处的雪松 -->
+  <g opacity=".55">
+    <use href="#pine" xlink:href="#pine" transform="translate(120,792) scale(.42)" fill="url(#treeFill)"/>
+    <use href="#pine" xlink:href="#pine" transform="translate(250,806) scale(.32)" fill="url(#treeFill)"/>
+    <use href="#pine" xlink:href="#pine" transform="translate(1530,812) scale(.3)" fill="url(#treeFill)"/>
+  </g>
+
+  <!-- 主树光晕 -->
+  <ellipse cx="1320" cy="640" rx="300" ry="240" fill="url(#treeGlow)"/>
+
+  <!-- 主圣诞树（右移，右半身落在月亮下方） -->
+  <g transform="translate(1320,760)">
+    <rect x="-16" y="-30" width="32" height="34" rx="4" fill="#5a3b21"/>
+    <use href="#pine" xlink:href="#pine" transform="scale(1.55)" fill="url(#treeFill)"/>
+    <!-- 彩灯 -->
+    <g>
+      <circle cx="-96" cy="-300" r="5" fill="#ff5b5b" opacity=".95"/>
+      <circle cx="-30" cy="-316" r="5" fill="#ffe066" opacity=".95"/>
+      <circle cx="46" cy="-296" r="5" fill="#6ee7ff" opacity=".95"/>
+      <circle cx="-108" cy="-252" r="5" fill="#ffd166" opacity=".9"/>
+      <circle cx="8" cy="-266" r="5" fill="#8affc1" opacity=".9"/>
+      <circle cx="92" cy="-244" r="5" fill="#ff8bd0" opacity=".9"/>
+      <circle cx="-92" cy="-206" r="5" fill="#6ee7ff" opacity=".9"/>
+      <circle cx="22" cy="-214" r="5" fill="#ff5b5b" opacity=".9"/>
+      <circle cx="104" cy="-198" r="5" fill="#ffe066" opacity=".9"/>
+      <circle cx="-60" cy="-160" r="5" fill="#8affc1" opacity=".85"/>
+      <circle cx="44" cy="-168" r="5" fill="#ffd166" opacity=".85"/>
+      <circle cx="-86" cy="-112" r="5" fill="#ff8bd0" opacity=".85"/>
+      <circle cx="0" cy="-120" r="5" fill="#6ee7ff" opacity=".85"/>
+      <circle cx="84" cy="-108" r="5" fill="#ff5b5b" opacity=".85"/>
+      <circle cx="-40" cy="-64" r="5" fill="#ffe066" opacity=".8"/>
+      <circle cx="52" cy="-58" r="5" fill="#8affc1" opacity=".8"/>
+    </g>
+  </g>
+
+  <!-- 树顶的星 -->
+  <g transform="translate(1320,383)">
+    <polygon points="0,-26 7,-8 27,-8 11,4 17,24 0,12 -17,24 -11,4 -27,-8 -7,-8" fill="#ffe9a8"/>
+    <circle cx="0" cy="0" r="34" fill="#ffe9a8" opacity=".22"/>
+  </g>
+
+  <!-- 雪地上的礼盒群（铺满底部，避开两侧被 cover 裁掉的边缘） -->
+  <g opacity=".97">
+    <g transform="translate(250,806)" color="#c0392b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(334,842) scale(.72)" color="#2e7d6b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(412,800) scale(.86)" color="#35507a"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(492,848) scale(.6)" color="#7b3fa0"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(570,814) scale(.94)" color="#d94f3d"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(654,850) scale(.62)" color="#2e7d6b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(736,818) scale(.8)" color="#c9a227"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(806,852) scale(.56)" color="#b23a6b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(872,824) scale(.7)" color="#35507a"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(1112,828) scale(.8)" color="#c0392b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(1188,856) scale(.58)" color="#2e7d6b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(1262,816) scale(.9)" color="#35507a"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(1348,850) scale(.6)" color="#c0392b"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(1424,822) scale(.76)" color="#c9a227"><use href="#gift" xlink:href="#gift"/></g>
+    <g transform="translate(1496,854) scale(.6)" color="#2e7d6b"><use href="#gift" xlink:href="#gift"/></g>
+  </g>
+
+  <!-- 左下角灵动小礼盒：倾斜摆放 + 飘带 + 星屑，带轻微浮动动画 -->
+  <g>
+    <ellipse cx="318" cy="816" rx="42" ry="9" fill="#8fb4d0" opacity=".38"/>
+
+    <!-- 飘带 -->
+    <g transform="translate(296,774) rotate(-7)">
+      <path d="M34 4 C52 -12 66 4 78 -6" fill="none" stroke="#f4d35e" stroke-width="3"
+            stroke-linecap="round" opacity=".85"/>
+      <path d="M78 -6 l7 -3 -5 6 z" fill="#f4d35e" opacity=".85"/>
+    </g>
+
+    <!-- 礼盒本体（略倾斜，静态也显得活） -->
+    <g class="x-gift-live" transform="translate(296,774) rotate(-7)">
+      <rect x="0" y="0" width="42" height="34" rx="4" fill="#d94f3d"/>
+      <rect x="17" y="0" width="9" height="34" fill="#f4d35e"/>
+      <rect x="0" y="9" width="42" height="7" fill="#f4d35e" opacity=".9"/>
+      <ellipse cx="14" cy="3" rx="9" ry="6" fill="none" stroke="#f4d35e" stroke-width="3.2"/>
+      <ellipse cx="28" cy="3" rx="9" ry="6" fill="none" stroke="#f4d35e" stroke-width="3.2"/>
+      <rect x="19" y="-2" width="5" height="7" rx="2.5" fill="#ffe9a8"/>
+      <rect x="4" y="4" width="5" height="26" rx="2" fill="#ffffff" opacity=".18"/>
+    </g>
+
+    <!-- 星屑 -->
+    <circle class="x-spark" cx="284" cy="760" r="9" fill="url(#giftGlow)"/>
+    <polygon class="x-spark" points="284,750 286.6,757 294,759 286.6,761 284,768 281.4,761 274,759 281.4,757" fill="#ffe9a8"/>
+    <polygon class="x-spark s2" points="348,766 350,771 355,773 350,775 348,780 346,775 341,773 346,771" fill="#fff6da" opacity=".9"/>
+    <polygon class="x-spark s3" points="316,740 317.6,744 322,746 317.6,748 316,752 314.4,748 310,746 314.4,744" fill="#fff6da" opacity=".8"/>
+    <circle class="x-spark s2" cx="358" cy="798" r="2" fill="#ffe9a8" opacity=".9"/>
+    <circle class="x-spark s3" cx="326" cy="824" r="1.6" fill="#fff" opacity=".8"/>
+  </g>
+</svg>

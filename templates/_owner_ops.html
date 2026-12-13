@@ -1,0 +1,41 @@
+{# 改归属：作者本人可改自己发的东西，管理员可改任意（无账号成员不可改） #}
+{# 点「改归属」弹出选择框，明确询问要移动到哪里，而不是直接提交 #}
+{% if owner_can and not ctx_locked %}
+{% set _mid = 'ovr_' ~ owner_kind ~ '_' ~ owner_id %}
+<button type="button" class="btn-small owner-btn"
+        onclick="document.getElementById('{{ _mid }}').style.display='flex'">↔️ 改归属</button>
+
+<div id="{{ _mid }}" class="mask owner-mask" style="display:none"
+     onclick="if(event.target===this){this.style.display='none'}">
+  <div class="owner-box">
+    <h3>选择新的归属</h3>
+    <p class="owner-sub">移到团队后仅该团队成员可见；移回公共区需重新审核。</p>
+    <form method="POST" action="/set_owner">
+      <input type="hidden" name="kind" value="{{ owner_kind }}">
+      <input type="hidden" name="id" value="{{ owner_id }}">
+
+      <label class="owner-opt{% if not owner_team %} cur{% endif %}">
+        <input type="radio" name="team_id" value="0" {% if not owner_team %}checked{% endif %}>
+        <span>🌐 公共区（所有人可见）{% if not owner_team %}· 当前归属{% endif %}</span>
+      </label>
+
+      {% for t in owner_teams %}
+      <label class="owner-opt{% if owner_team == t.id %} cur{% endif %}">
+        <input type="radio" name="team_id" value="{{ t.id }}" {% if owner_team == t.id %}checked{% endif %}>
+        <span>👥 {{ t.name }}（仅成员可见）{% if owner_team == t.id %}· 当前归属{% endif %}</span>
+      </label>
+      {% endfor %}
+
+      {% if not owner_teams %}
+      <p class="owner-empty">你还没有可移入的团队（先加入或创建一个团队）</p>
+      {% endif %}
+
+      <div class="owner-btns">
+        <button type="submit" class="btn-small ok">确定移动</button>
+        <button type="button" class="btn-small"
+                onclick="document.getElementById('{{ _mid }}').style.display='none'">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}

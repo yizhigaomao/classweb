@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>重做错题</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>
+.ebb-dots{display:inline-flex;gap:3px}
+.ebb-dot{width:14px;height:14px;border-radius:50%;background:#e0e0e0;display:inline-block}
+.ebb-dot.on{background:#43a047}
+.q-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.ua-prefill{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#6b7280;margin:6px 0}
+</style><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>{% if back == 'review' %}🔔 复习{% else %}🔁 重做错题{% endif %}</h1>
+        <a href="{% if back == 'review' %}/wrong/review{% else %}/wrong_book{% endif %}" class="btn-small">← 返回</a>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <div class="ebb-bar" style="margin-bottom:8px">
+            <span class="hint">记忆阶段</span>
+            <span class="ebb-dots">
+                {% for i in range(ebb_total) %}
+                <i class="ebb-dot {% if w.stage|int > i %}on{% endif %}"></i>
+                {% endfor %}
+            </span>
+            <span class="hint">{{ w.stage|int }}/{{ ebb_total }}</span>
+            {% if back == 'review' %}<span class="tag timed">连续复习中</span>{% endif %}
+        </div>
+        <h3>{{ w.title }} <span class="tag qtype-{{ w.qtype }}">{{ qtypes.get(w.qtype, '题目') }}</span></h3>
+        <div class="q-content">{{ w.content }}</div>
+        {% for im in pb_images(w) %}<div><img src="{{ im.url }}" alt="题目配图" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid #ddd"></div>{% endfor %}
+        {% if w.qtype == 'choice' %}
+        {% set ismulti = (w.answer|length > 1) %}
+        <form method="POST">
+            {% if ismulti %}<p class="hint">（多选题，可勾选多个）</p>{% endif %}
+            {% for k in ['A','B','C','D'] %}
+            {% set val = w['option_' ~ k.lower()] %}
+            {% if val %}
+            <label class="opt"><input type="{% if ismulti %}checkbox{% else %}radio{% endif %}" name="answer" value="{{ k }}" {% if not ismulti %}required{% endif %}> {{ k }}. {{ val }}</label>
+            {% endif %}
+            {% endfor %}
+            <button class="btn primary">提交</button>
+        {% from '_subq_macros.html' import subq_block %}{% if parts_of is defined and parts_of(w) %}{{ subq_block(w, 'answer', show_stem=False) }}{% endif %}
+</form>
+        {% else %}
+        <form method="POST">
+            {% if w.qtype == 'fill' %}
+            {% if w.judge_mode == 2 %}<p class="hint">填区间内<b>任意数值</b>即可（分数也行）。</p>{% elif w.judge_mode == 3 %}<p class="hint">作答需包含题目要求的要素，表述可不同。</p>{% endif %}
+
+            {% if w.user_answer %}<label class="ua-prefill"><input type="checkbox" name="prefill_ua" value="1" id="uaPrefill"> 带入上次的错答（默认不带入，方便重新独立作答）</label>{% endif %}
+            <input name="answer" id="answerInput" class="answer-input" placeholder="填空答案" required>
+            {% else %}
+            {% if w.user_answer %}<label class="ua-prefill"><input type="checkbox" name="prefill_ua" value="1" id="uaPrefill"> 带入上次的错答（默认不带入，方便重新独立作答）</label>{% endif %}
+            <textarea name="answer" id="answerInput" rows="4" class="answer-input" placeholder="解答" required></textarea>
+            {% endif %}
+            <button class="btn primary">提交</button>
+        {% from '_subq_macros.html' import subq_block %}{% if parts_of is defined and parts_of(w) %}{{ subq_block(w, 'answer', show_stem=False) }}{% endif %}
+</form>
+        {% endif %}
+
+        {% if result %}
+        <div class="result-box bad">
+            ❌ 还是不对，再想想～（答错时不显示答案与解析）
+            <p class="hint">你的答案：{{ result.ua }}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script><script src="/static/subq.js"></script>
+<script>
+/* 带入上次错答：默认不带入；勾选才把历史错答填进输入框，可再修改 */
+(function(){
+  var box=document.getElementById('uaPrefill'),inp=document.getElementById('answerInput');
+  if(!box||!inp)return;
+  var old={{ (w.user_answer or '')|tojson }};
+  box.addEventListener('change',function(){inp.value=box.checked?(old||''):'';});
+})();
+</script>
+</body>
+</html>

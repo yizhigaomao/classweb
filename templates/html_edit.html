@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>编辑 HTML 作品</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="wrap">
+<div class="header"><h1>✏️ 编辑作品</h1><a class="btn-small" href="/html/{{ h.id }}">← 返回</a></div>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+<form method="POST" class="card">
+<label class="field"><span>标题 <i>*</i></span><input name="title" value="{{ h.title }}" required></label>
+<label class="field"><span>HTML 内容 <i>*</i></span><textarea name="content" rows="18" required>{{ h.content }}</textarea></label>
+<label class="field" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+  <input type="checkbox" name="shared_store" value="1" style="width:auto" {% if h.shared_store %}checked{% endif %}>
+  <span>👥 所有人共用一份存档</span>
+</label>
+<label class="field" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+  <input type="checkbox" name="live_sync" value="1" style="width:auto" {% if h.live_sync %}checked{% endif %}>
+  <span>⚡ 开启实时联机（SSE）</span>
+</label>
+<p class="hint">勾选「共享存档」后所有账号读写同一份数据；取消则各自独立。<br>
+⚠️ 切换共享模式时不会自动迁移已有存档，旧数据仍留在原来的槽位。<br>
+「实时联机」不勾选则不建立长连接、不占服务器线程；勾选后存档变化会实时推送给其他在线同学。</p>
+<button type="submit">保存</button>
+</form>
+
+<div class="card" style="margin:12px 0;padding:13px 15px;border-color:#f0d9a8;background:#fffdf8">
+  <b style="color:#8a4b16">🌐 发布为公开平台后的存储规则（开发者必读）</b>
+  <p class="hint" style="margin:7px 0 0;color:#7a6a52;line-height:1.9">
+    作品发布为平台后，会<b>强制所有人共用一份存档</b>，避免出现「访客数据丢失」。<br>
+    · <b>localStorage</b>：数据保存在平台服务器上，所有访客共用一份，<b>计入存档配额</b>（由主管理员单独设置）。<br>
+    · <b>sessionStorage</b>：不会上传到网站服务器，而是以 <b>cookie</b> 形式保存在每位访客自己的浏览器里，<b>不占存档配额</b>。
+      因此换浏览器/清 cookie 后 sessionStorage 数据会消失，请勿在其中存放需要长期保留的内容。<br>
+    · 平台内可通过 <code>window.platformAuth()</code> 获取访客的网站登录身份（未登录时返回 logged_in=false）。
+  </p>
+  {% set pstate = h.platform_state or 'none' %}
+  <div style="margin-top:12px;padding-top:12px;border-top:1px dashed #e3d6b8">
+    {% if pstate == 'none' %}
+      {% if (h.owner_id == current_user.id or current_user.is_admin) and not current_user.is_guest %}
+      <form method="POST" action="/html/{{ h.id }}/publish" style="display:inline" onsubmit="return confirm('发布为公开平台？\n\n· 所有人共用一份存档\n· 提交后需主管理员审核\n· 每个账号只能有一个平台（提交即占用名额）');">
+        <button class="btn-small primary" type="submit">🚀 发布为平台</button></form>
+      {% endif %}
+    {% elif pstate == 'pending' %}
+      <b style="color:#8a6a3a">🕓 平台申请审核中</b>
+      {% if not current_user.is_guest %}<form method="POST" action="/html/{{ h.id }}/unpublish" style="display:inline;margin-left:8px" onsubmit="return confirm('撤销平台申请？名额将释放。');">
+        <button class="btn-small warn" type="submit">撤销申请</button></form>{% endif %}
+    {% else %}
+      <b style="color:#2b7a3d">🌐 已发布为公开平台</b>
+      <a class="btn-small" href="/platform/{{ h.platform_key }}" target="_blank">打开公开链接</a>
+      {% if not current_user.is_guest %}<form method="POST" action="/html/{{ h.id }}/unpublish" style="display:inline;margin-left:8px" onsubmit="return confirm('下架平台？名额释放、链接立即失效。');">
+        <button class="btn-small warn" type="submit">⬇️ 下架平台</button></form>{% endif %}
+    {% endif %}
+  </div>
+</div>
+</div>
+
+{% if backend_allowed %}
+<div class="card" style="margin-top:14px;border-color:#c7d7f0">
+  <b style="color:#2b5cc4">🗄️ 作品后端服务（仅网站管理员发布的作品可用）</b>
+  <p class="hint" style="line-height:1.9;margin:8px 0">
+    启用后，本作品独享一个后端目录 <code>work_backends/{{ h.id }}/</code>：
+    <code>handler.js</code>（处理代码）+ <code>storage.json</code>（localStorage 权威副本）。<br>
+    作品内 <code>localStorage</code> 照常用（写操作交处理器裁决，可拒绝并回滚）；
+    也可用严格异步接口 <b>await window.ds.get/set/remove/clear/call()</b>，每次都过处理器。<br>
+    处理器写法：<code>module.exports = function(ctx){ return {ok:true, value:..., storage:ctx.storage}; }</code><br>
+    <code>ctx.op</code> 操作类型 · <code>ctx.payload</code> 参数 · <code>ctx.storage</code> 存储快照 ·
+    <code>ctx.me</code> 服务端身份（<b>不含网站管理员标记</b>）· <code>ctx.rand()</code> 确定性随机。<br>
+    ⚠️ 处理器无网络/文件/系统能力，只能读写本作品 storage.json；单次 2 秒超时。
+  </p>
+  <form method="POST" action="/html/{{ h.id }}/backend">
+    <label class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" name="backend_enabled" value="1" style="width:auto" {% if backend_enabled %}checked{% endif %}>
+      <span>启用后端服务</span>
+    </label>
+    <label class="field"><span>handler.js（可直接编辑，或上传 .js 文件填充）</span>
+      <textarea name="handler_js" rows="16" spellcheck="false" style="font-family:monospace;font-size:12.5px">{{ backend_js }}</textarea>
+    </label>
+    <button type="submit">保存后端处理器</button>
+  </form>
+</div>
+{% endif %}
+<script src="/static/theme.js"></script></body>
+</html>

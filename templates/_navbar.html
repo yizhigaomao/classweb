@@ -1,0 +1,132 @@
+{# 公共导航栏（NAV_V2 精简版）。
+   只保留：主页/题库/题单/比赛/试卷/校本资源/错题本/团队/讨论区 + 更多功能 + 装扮/我的主页/退出 + 末尾归属切换器。
+   其余功能统一收进「更多功能」页 /more，管理功能在该页按权限显示。
+   当前页高亮由 request.path 自动判断；nav_hidden 里的模块在服务端直接不渲染。
+   其余老页面由 nav_hidden_style 这段 CSS 统一隐藏，效果一致。 #}
+{% if current_user.is_authenticated %}
+{% set _p = request.path %}
+{% set _hidden = nav_hidden|default([]) %}
+{% set _in_more = _p=='/more' or _p.startswith('/html') or _p.startswith('/column') or _p=='/rank' or _p=='/upload_question' or _p=='/batch_import' or _p=='/terms' or _p.startswith('/admin') %}
+<div class="navbar{% if nav_layout == 'vertical' %} nav-vertical{% endif %}">
+    <div class="nav-inner">
+        <a href="/index" class="logo">📚 班级刷题平台</a>
+        <div class="nav-links">
+            {% if 'home' not in _hidden %}<a href="/index" data-icon="🏠" class="{% if _p=='/index' or _p=='/' %}active{% endif %}">主页</a>{% endif %}
+            {% if 'questions' not in _hidden %}<a href="/questions" data-icon="📖" class="{% if _p.startswith('/question') %}active{% endif %}">题库</a>{% endif %}
+            {% if 'sets' not in _hidden %}<a href="/sets" data-icon="📋" class="{% if _p.startswith('/sets') or _p.startswith('/set/') %}active{% endif %}">题单</a>{% endif %}
+            {% if 'contests' not in _hidden %}<a href="/contests" data-icon="🏆" class="{% if _p.startswith('/contest') %}active{% endif %}">比赛</a>{% endif %}
+            {% if 'papers' not in _hidden %}<a href="/papers" data-icon="📝" class="{% if _p.startswith('/paper') %}active{% endif %}">📝 试卷</a>{% endif %}
+            {% if 'res' not in _hidden %}<a href="/res" data-icon="📚" class="{% if _p.startswith('/res') %}active{% endif %}">📚 校本资源</a>{% endif %}
+            {% if 'wrong' not in _hidden %}<a href="/wrong_book" data-icon="❌" class="{% if _p.startswith('/wrong') %}active{% endif %}">❌ 错题本</a>{% endif %}
+            {% if 'teams' not in _hidden %}<a href="/teams" data-icon="👥" class="{% if _p.startswith('/team') %}active{% endif %}">👥 团队</a>{% endif %}
+            {% if 'forum' not in _hidden %}<a href="/forum" data-icon="💬" class="{% if _p.startswith('/forum') or _p.startswith('/post/') %}active{% endif %}">讨论区</a>{% endif %}
+            {% if 'inbox' not in _hidden %}<a href="/inbox" data-icon="✉️" class="{% if _p.startswith('/inbox') or _p.startswith('/messages') %}active{% endif %}">✉️ 消息{% if msg_unread|default(0) %}<span class="nv-dot">{{ msg_unread if msg_unread < 100 else '99+' }}</span>{% endif %}</a>{% endif %}
+            {% if xmas_active and 'xmas' not in _hidden %}<a href="/xmas" data-icon="🎄" class="{% if _p.startswith('/xmas') or _p.startswith('/event/') %}active{% endif %}">🎄 圣诞活动</a>{% endif %}
+            <a href="/more" data-icon="🧰" class="{% if _in_more %}active{% endif %}">🧰 更多功能</a>
+            <a href="/theme" data-icon="🎨" class="{% if _p=='/theme' %}active{% endif %}">🎨 装扮</a>
+            <a href="/user/{{ current_user.id }}" data-icon="👤" class="me">我的主页{% if coins %}·🪙{{ coins }}{% endif %}</a>
+            <a href="/logout" data-icon="🚪">退出</a>
+        </div>
+        {# NAV_FIX_V1：切换器移出横向滚动的 nav-links，作为独立 flex 项固定在右上角；
+           CTX_MERGE_V1：混合模式下整个隐藏。 #}
+        {% if not ctx_merge %}{% include '_ctx_switcher.html' %}{% endif %}
+    </div>
+</div>
+{# NAV_SCROLL_HINT_V1：窄屏横栏可横向滑动，右缘渐变遮罩提示还有更多入口，滑到头自动消失。
+   NAV_LAYOUT_V1：竖栏时给 body 加 class 让主内容避让，并提供展开/收起按钮（状态记 localStorage）。
+   JS 内联于此（不依赖 theme.js），保证每个含公共导航栏的页面都生效。 #}
+<script>
+(function(){
+  function __navEnhance(){
+    var bar = document.querySelector('.navbar');
+    if (!bar) return;
+
+    /* ---- 竖栏：body 避让 + 展开/收起 ---- */
+    if (bar.classList.contains('nav-vertical')){
+      document.body.classList.add('nav-vertical');
+      // 展开态记在本机，刷新后保持
+      var expanded = false;
+      try { expanded = localStorage.getItem('cw_nav_vertical_open') === '1'; } catch(e){}
+      if (expanded) document.body.classList.add('nav-v-open');
+
+      var inner = bar.querySelector('.nav-inner');
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'nav-v-toggle';
+      toggle.setAttribute('aria-label', '展开或收起导航栏');
+      toggle.innerHTML = '☰';
+      toggle.onclick = function(){
+        expanded = !expanded;
+        document.body.classList.toggle('nav-v-open', expanded);
+        try { localStorage.setItem('cw_nav_vertical_open', expanded ? '1' : '0'); } catch(e){}
+        // 展开后重算横滑提示（竖栏下 nav-links 不横滑，无副作用）
+        setTimeout(__updateFade, 220);
+      };
+      if (inner) inner.insertBefore(toggle, inner.firstChild);
+    }
+
+    /* ---- 横栏：右缘渐变提示 ---- */
+    __updateFade();
+  }
+
+  function __updateFade(){
+    var nl = document.querySelector('.navbar:not(.nav-vertical) .nav-links');
+    if (!nl) return;
+    function upd(){
+      var max = nl.scrollWidth - nl.clientWidth;
+      // 右侧还有内容（留 2px 容差）才显示渐变提示；滑到头即移除
+      if (max > 2 && nl.scrollLeft < max - 2) nl.classList.add('nav-fade-right');
+      else nl.classList.remove('nav-fade-right');
+    }
+    if (!nl.__fadeBound){
+      nl.__fadeBound = true;
+      nl.addEventListener('scroll', upd, {passive:true});
+      window.addEventListener('resize', upd);
+    }
+    upd();
+    // theme.js 会在底部补装扮/学币链接，延迟重算避免宽度变化后提示状态不准
+    setTimeout(upd, 120);
+    setTimeout(upd, 600);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', __navEnhance);
+  else __navEnhance();
+})();
+
+/* NAV_DOT_V1：全站「✉️ 消息」未读红点。
+   服务端已渲染初始值（msg_unread），这里只做轮询增量刷新：
+   30 秒一次，切回前台立即刷；数字 >99 显示 99+；为 0 时移除红点。 */
+(function(){
+  var link = null;
+  function findLink(){
+    var ls = document.querySelectorAll('.nav-links a[href="/inbox"]');
+    return ls.length ? ls[0] : null;
+  }
+  function paint(n){
+    link = link || findLink();
+    if (!link) return;
+    var d = link.querySelector('.nv-dot');
+    if (n > 0){
+      var t = n > 99 ? '99+' : String(n);
+      if (!d){ d = document.createElement('span'); d.className = 'nv-dot'; link.appendChild(d); }
+      if (d.textContent !== t) d.textContent = t;
+    } else if (d){ d.parentNode.removeChild(d); }
+  }
+  function sync(){
+    if (document.hidden) return;
+    try {
+      fetch('/api/inbox/unread', {credentials:'same-origin', cache:'no-store'})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if (d && d.ok) paint(parseInt(d.count, 10) || 0); })
+        .catch(function(){});
+    } catch(e){}
+  }
+  setTimeout(sync, 2500);
+  setInterval(sync, 30000);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) sync(); });
+  window.cwNavDotRefresh = sync;
+})();
+</script>
+{% include '_wb_ask.html' %}
+{% endif %}
+{% include '_announcement.html' %}

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% if editing %}✏️ 编辑试卷{% else %}＋ 添加试卷{% endif %} - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container res-wrap">
+
+<div class="header"><h1>{% if editing %}✏️ 编辑试卷{% else %}＋ 添加校本试卷{% endif %}</h1>
+<a class="btn-small" href="{% if editing %}/res/paper/{{ pid }}{% else %}/res{% endif %}">← 返回</a></div>
+{% with m = get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+
+<form method="POST" enctype="multipart/form-data" id="paperForm" onsubmit="return pack()">
+  <div class="card section">
+    <h3>基本信息</h3>
+    <div class="res-row">
+      <label class="field grow"><span>试卷标题 <i>*</i></span>
+        <input name="title" value="{{ meta.title or '' }}" required placeholder="如：七年级上册语文第一单元"></label>
+      <label class="field"><span>科目 <i>*</i></span><select name="subject">
+        {% for s in subjects %}<option value="{{ s }}" {% if meta.subject==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select></label>
+      <label class="field"><span>年级 <i>*</i></span><select name="grade">
+        {% for g in grades %}<option value="{{ g }}" {% if meta.grade==g %}selected{% endif %}>{{ g }}</option>{% endfor %}
+      </select></label>
+    </div>
+    <label class="field"><span>说明</span><textarea name="description" rows="2">{{ meta.description or '' }}</textarea></label>
+    <div class="res-row">
+      <label class="field grow"><span>试卷封面配图（可选）</span><input type="file" name="image" id="coverFile" accept="image/*"></label>
+      {% if meta.image %}<img class="res-thumb" src="/uploads/{{ meta.image }}">{% endif %}
+    </div>
+    <input type="hidden" name="image_name" value="{{ meta.image or '' }}">
+  </div>
+
+  <div class="card section">
+    <h3>题目 <span class="hint" id="qstat" style="font-weight:400"></span></h3>
+    <p class="hint">可录入七种题型：C 选择题、F 精确填空、F2 数值区间填空、F3 关键词组填空、J 关键串解答题、J2 给分点解答题、S 主观题（提交后看解析自评打分）。每道题都能直接上传配图，也能点「＋ 添加小问」把一道阅读拆成多问、每问独立选项。</p>
+    <div id="qlist"></div>
+    <div class="res-row">
+      <button class="btn-small primary" type="button" onclick="addQ()">＋ 添加题目</button>
+      <a class="btn-small" href="/res/import">📥 批量导入多份试卷</a>
+    </div>
+    <details style="margin-top:12px">
+      <summary>📝 文本快速录题（使用下方统一格式：类型::题名::题干::答案::分值）</summary>
+      <div class="res-row" style="margin-top:8px">
+        <select id="cfgSep" name="config_sep" style="width:150px">
+          <option value="::">:: 双冒号（推荐）</option><option value="|">| 竖线</option>
+        </select>
+        <button class="btn-small" type="button" onclick="parseText()">把文本转成题目</button>
+        <span class="hint" id="cfgMsg"></span>
+      </div>
+      <textarea name="config_text" id="cfgText" rows="7" style="width:100%;font-family:Consolas,monospace" placeholder="C::题名::题干::答案::分值::A选项::B选项::C选项::D选项&#10;F::题名::题干::答案::分值&#10;S::题名::题干::::分值&#10;多小问选择题：题干写 [1][2]，答案写 A||B，分值写 5,5，4 个选项各写一组、组内用 || 分开">{{ config_text }}</textarea>
+      <pre class="fmt">{{ unify_help }}</pre>
+      <div class="tip-box" style="margin-top:8px">
+        <b>本页「文本快速录题」与标准格式的不同：</b>字段仍是 <code>类型::题名::题干::答案::分值</code>，
+        但 <code>::%科目</code> <code>::^难度</code> 在这里<b>被忽略</b>（科目 / 年级用上方试卷基本信息）；
+        <code>::#解析</code> 生效。多小问与选择题每组选项写法同标准说明。
+        点「把文本转成题目」只是加进上面的图形化列表，<b>还要点「保存试卷」才真正落库</b>。
+      </div>
+    </details>
+    <input type="hidden" name="questions_json" id="questionsJson" value="">
+  </div>
+
+  <div class="res-row">
+    <button class="btn-small primary" type="submit">💾 保存试卷</button>
+    <span class="hint">保存后可点进试卷，逐题上传 / 更换配图。</span>
+  </div>
+</form>
+</div>
+
+<script>
+var QT = {{ qtypes|tojson }};
+var qs = {{ qs|tojson }};
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function blank(){return {id:null,qtype:'choice',title:'',content:'',option_a:'',option_b:'',option_c:'',option_d:'',answer:'',alt_answers:'',judge_mode:1,rubric:'',explanation:'',image:'',score:10,parts:''};}
+function clean(){qs=qs.map(function(q){var o=blank();for(var k in o){if(q[k]!==undefined&&q[k]!==null)o[k]=q[k];}o.id=q.id||null;return o;});}
+function addQ(){qs.push(blank());render();}
+function delQ(i){qs.splice(i,1);render();}
+function qtOpts(cur){var s='';for(var k in QT){s+='<option value="'+k+'"'+(k===cur?' selected':'')+'>'+QT[k]+'</option>';}return s;}
+/* SUBQ_EDIT_V1：小问编辑区。parts 在库里是 JSON 字符串，JSON 接口里可能是数组，两种都兼容 */
+function getParts(q){var p=q&&q.parts;if(!p)return[];if(Array.isArray(p))return p;
+  if(typeof p==='string'){try{var a=JSON.parse(p);return Array.isArray(a)?a:[];}catch(e){return[];}}return[];}
+function setParts(i,a){qs[i].parts=(a&&a.length)?JSON.stringify(a):'';}
+function newPart(i){return {stem:'',ans:'',score:1,type:(qs[i]&&qs[i].qtype==='choice'?'choice':'fill'),opts:['','','','']};}
+function addPart(i){var a=getParts(qs[i]);a.push(newPart(i));setParts(i,a);render();}
+function delPart(i,pi){var a=getParts(qs[i]);a.splice(pi,1);setParts(i,a);render();}
+function mvPart(i,pi,d){var a=getParts(qs[i]),j=pi+d;if(j<0||j>=a.length)return;
+  var t=a[pi];a[pi]=a[j];a[j]=t;setParts(i,a);render();}
+function partEditor(qi,p,pi){
+  var h='<div class="subq-edit" data-pi="'+pi+'">';
+  h+='<div class="res-row" style="margin:4px 0"><b>小问 '+(pi+1)+'</b>'+
+     '<select data-qi="'+qi+'" data-pi="'+pi+'" data-pk="type">'+
+     '<option value="fill"'+(p.type==='fill'||!p.type?' selected':'')+'>填空 / 简答（机器判）</option>'+
+     '<option value="choice"'+(p.type==='choice'?' selected':'')+'>选择题（独立选项）</option>'+
+     '<option value="subjective"'+(p.type==='subjective'?' selected':'')+'>主观题（交卷后自判给分）</option></select>'+
+     '<span class="hint">分值</span><input type="number" step="any" min="0" data-qi="'+qi+'" data-pi="'+pi+'" data-pk="score" value="'+esc(p.score)+'" style="width:84px">'+
+     '<button type="button" onclick="mvPart('+qi+','+pi+',-1)" title="上移">↑</button>'+
+     '<button type="button" onclick="mvPart('+qi+','+pi+',1)" title="下移">↓</button>'+
+     '<button type="button" onclick="delPart('+qi+','+pi+')" title="删除这一问">🗑</button></div>';
+  h+='<div class="f"><span>问句（如：What did the students do?）</span>'+
+     '<textarea data-qi="'+qi+'" data-pi="'+pi+'" data-pk="stem" rows="2" placeholder="这一小问的问题">'+esc(p.stem)+'</textarea></div>';
+  h+='<div class="f"><span>本问答案'+(p.type==='choice'?'（填 A / B / C / D）':
+       p.type==='subjective'?'（主观题可留空；建议写参考答案要点，交卷后供自判对照）':'')+'</span>'+
+     '<input data-qi="'+qi+'" data-pi="'+pi+'" data-pk="ans" value="'+esc(p.ans)+'"'+
+       (p.type==='subjective'?' placeholder="参考答案要点（选填）"':'')+'></div>';
+  if(p.type==='choice'){
+    var op=Array.isArray(p.opts)?p.opts:[];
+    h+='<div class="res-row">';
+    for(var k=0;k<4;k++) h+='<label class="field grow"><span>选项 '+'ABCD'[k]+'</span>'+
+      '<input data-qi="'+qi+'" data-pi="'+pi+'" data-oi="'+k+'" value="'+esc(op[k]||'')+'"></label>';
+    h+='</div>';
+  }
+  return h+'</div>';
+}
+function partsEditor(i){
+  var a=getParts(qs[i]),h='<div class="subq-editor"><div class="res-row" style="margin:6px 0">'+
+    '<b style="color:#1a4fa0">小问（共 '+a.length+' 问）</b>'+
+    '<button class="btn-small" type="button" onclick="addPart('+i+')">＋ 添加小问</button>'+
+    '<span class="hint">拆成一题多问后逐问显示；选择题/填空机器判，主观题交卷后统一自判给分</span></div>';
+  for(var j=0;j<a.length;j++)h+=partEditor(i,a[j],j);
+  return h+'</div>';
+}
+function render(){
+  var h='';
+  for(var i=0;i<qs.length;i++){
+    var q=qs[i], t=q.qtype;
+    h+='<div class="res-qcard"><div class="res-qhead"><b>第 '+(i+1)+' 题</b><div class="res-row" style="margin:0">'+
+       '<select data-i="'+i+'" data-k="qtype">'+qtOpts(t)+'</select>'+
+       '<input type="number" data-i="'+i+'" data-k="score" value="'+esc(q.score)+'" min="0" max="10000" step="any" style="width:76px" title="分值（最多 2 位小数）">'+
+       '<button class="btn-small" type="button" onclick="delQ('+i+')">🗑 删除</button></div></div>';
+    h+='<div class="f"><span>小题标题（可选）</span><input data-i="'+i+'" data-k="title" value="'+esc(q.title)+'" placeholder="如：第 1 小题 / 选择题"></div>';
+    h+='<div class="f"><span>题干 <i style="color:#e53935">*</i></span><textarea data-i="'+i+'" data-k="content" rows="3" placeholder="题目内容，支持 $...$ 数学公式">'+esc(q.content)+'</textarea></div>';
+    if(t==='choice'){
+      h+='<div class="res-row"><label class="field grow"><span>选项 A</span><input data-i="'+i+'" data-k="option_a" value="'+esc(q.option_a)+'"></label>'+
+         '<label class="field grow"><span>选项 B</span><input data-i="'+i+'" data-k="option_b" value="'+esc(q.option_b)+'"></label></div>'+
+         '<div class="res-row"><label class="field grow"><span>选项 C</span><input data-i="'+i+'" data-k="option_c" value="'+esc(q.option_c)+'"></label>'+
+         '<label class="field grow"><span>选项 D</span><input data-i="'+i+'" data-k="option_d" value="'+esc(q.option_d)+'"></label></div>';
+    }
+    if(t!=='subjective'){
+      var tip = t==='choice'?'答案字母，单选写 B，多选写 ABD':
+                t==='fill'?'多个等价答案用 ; 分隔，如 2;二':
+                t==='special'?(String(q.judge_mode)==='2'?'给分点模式下可留空，判分按下方给分点':'关键串，命中任意一个即满分，多个用 ; 分隔'):'答案';
+      h+='<div class="f"><span>正确答案 <i style="color:#e53935">*</i>（'+tip+'）</span><input data-i="'+i+'" data-k="answer" value="'+esc(q.answer)+'"></div>';
+    }
+    if(t==='fill'){
+      h+='<div class="f"><span>填空判定方式</span><select data-i="'+i+'" data-k="judge_mode">'+
+         '<option value="1"'+(String(q.judge_mode)==='1'?' selected':'')+'>精确匹配（默认）</option>'+
+         '<option value="2"'+(String(q.judge_mode)==='2'?' selected':'')+'>数值区间（答案写 -1&lt;x&lt;0）</option>'+
+         '<option value="3"'+(String(q.judge_mode)==='3'?' selected':'')+'>关键词组（答案写 少|不足&amp;&amp;30）</option>'+
+         '</select></div>';
+    }
+    if(t==='special'){
+      var sm=String(q.judge_mode||'1');
+      h+='<div class="f"><span>解答题判分模式（special judge）</span><select data-i="'+i+'" data-k="judge_mode">'+
+         '<option value="1"'+(sm==='1'?' selected':'')+'>关键串模式（命中任一即满分）</option>'+
+         '<option value="2"'+(sm==='2'?' selected':'')+'>给分点模式（逐点给分，满分才算 AC）</option>'+
+         '</select></div>';
+      if(sm==='2'){
+        h+='<div class="f"><span>给分点（每行：关键串1;关键串2@分值）</span>'+
+           '<textarea data-i="'+i+'" data-k="rubric" rows="3" placeholder="床前明月光;疑是地上霜@6\n举头望明月;低头思故乡@4">'+esc(q.rubric||'')+'</textarea>'+
+           '<span class="hint">命中该点即给对应分值；只有全部命中拿满分才算 AC、才加估值</span></div>';
+      }
+    }
+    h+=partsEditor(i);
+    h+='<div class="f"><span>解析 / 参考答案说明</span><textarea data-i="'+i+'" data-k="explanation" rows="2">'+esc(q.explanation)+'</textarea></div>';
+    h+='<div class="res-picbar"><span class="hint" style="margin:0">🖼️ 本题配图：</span>';
+    if(q.image) h+='<img class="res-thumb qpic" src="/uploads/'+esc(q.image)+'">';
+    h+='<input type="file" accept="image/*" onchange="upQ('+i+',this)">'+
+       (q.image?'<button class="btn-small" type="button" onclick="rmImg('+i+')">移除</button>':'')+
+       '<span class="hint" style="margin:0" id="upmsg'+i+'"></span></div>';
+    h+='</div>';
+  }
+  if(!qs.length) h='<p class="empty">还没有题目，点「＋ 添加题目」或用文本快速录题</p>';
+  document.getElementById('qlist').innerHTML=h;
+  var tot=0;for(var j=0;j<qs.length;j++)tot+=Number(qs[j].score)||0;
+  document.getElementById('qstat').textContent='共 '+qs.length+' 题，满分 '+tot+' 分';
+}
+function upQ(i,el){
+  var f=el.files&&el.files[0];if(!f)return;
+  var fd=new FormData();fd.append('image',f);
+  var url=qs[i].id?'/res/q/'+qs[i].id+'/image':'/res/upload_image';
+  var msg=document.getElementById('upmsg'+i);if(msg)msg.textContent='上传中…';
+  fetch(url,{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(j){
+    if(j.ok){qs[i].image=j.name;render();}
+    else{alert(j.msg||'上传失败');if(msg)msg.textContent='';}
+  }).catch(function(){alert('上传失败');if(msg)msg.textContent='';});
+}
+function rmImg(i){qs[i].image='';render();}
+function parseText(){
+  var t=document.getElementById('cfgText').value.trim();
+  if(!t){alert('先粘贴题目文本');return;}
+  var fd=new URLSearchParams();fd.append('text',t);fd.append('sep',document.getElementById('cfgSep').value);
+  document.getElementById('cfgMsg').textContent='解析中…';
+  fetch('/res/parse_text',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(j){
+    if(j.ok&&j.questions&&j.questions.length){
+      for(var n=0;n<j.questions.length;n++){var q=j.questions[n];q.id=null;qs.push(q);}
+      document.getElementById('cfgText').value='';
+      document.getElementById('cfgMsg').textContent='已添加 '+j.questions.length+' 题';
+      clean();render();
+    }else{
+      document.getElementById('cfgMsg').textContent=(j.errors||['解析失败']).slice(0,3).join('；');
+    }
+  }).catch(function(){document.getElementById('cfgMsg').textContent='解析失败';});
+}
+function pack(){
+  var t=document.getElementById('cfgText').value.trim();
+  if(t){document.getElementById('questionsJson').value='';return confirm('文本框里还有未转换的题目内容，将按文本格式导入（已添加的题目会被替换）。继续？');}
+  clean();
+  document.getElementById('questionsJson').value=JSON.stringify(qs);
+  return true;
+}
+document.getElementById('qlist').addEventListener('input',function(e){
+  var el=e.target,i=el.getAttribute('data-i'),k=el.getAttribute('data-k');
+  if(i===null||!k)return;
+  qs[+i][k]=el.value;
+  if(k==='qtype'){qs[+i].answer='';render();}
+  else if(k==='judge_mode'){render();}
+  else if(k==='score'){var tot=0;for(var j=0;j<qs.length;j++)tot+=Number(qs[j].score)||0;
+    document.getElementById('qstat').textContent='共 '+qs.length+' 题，满分 '+tot+' 分';}
+});
+/* SUBQ_EDIT_V1：小问字段的输入直接改 qs 里的 parts，不重绘（否则输入框会失焦） */
+document.getElementById('qlist').addEventListener('input',function(e){
+  var el=e.target, qi=el.getAttribute('data-qi');
+  if(qi===null)return;
+  var pi=+el.getAttribute('data-pi'),a=getParts(qs[+qi]);
+  if(!a[pi])return;
+  var oi=el.getAttribute('data-oi');
+  if(oi!==null){a[pi].opts=a[pi].opts||['','','',''];a[pi].opts[+oi]=el.value;}
+  else{var pk=el.getAttribute('data-pk');if(pk)a[pi][pk]=el.value;}
+  setParts(+qi,a);
+});
+document.getElementById('qlist').addEventListener('change',function(e){
+  var el=e.target;
+  if(el.getAttribute('data-pk')!=='type')return;
+  var qi=+el.getAttribute('data-qi'),pi=+el.getAttribute('data-pi'),a=getParts(qs[qi]);
+  if(!a[pi])return;
+  a[pi].type=el.value;
+  if(el.value==='choice'&&!Array.isArray(a[pi].opts))a[pi].opts=['','','',''];
+  setParts(qi,a);render();
+});
+clean();render();
+</script>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

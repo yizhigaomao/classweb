@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ p.title }} - 试卷</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header"><h1>{{ p.title }}</h1>
+        {% set owner_kind = 'paper' %}{% set owner_id = p.id %}{% set owner_team = p.team_id or 0 %}{% set owner_can = (p.owner_id == current_user.id) or current_user.is_admin %}
+            {% include '_owner_ops.html' %}<a href="/papers" class="btn-small">← 试卷列表</a></div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <p>出题：{{ owner.name or owner.student_id }} ｜ 共 {{ problems|length }} 题 ｜ 满分 {{ p.total_score }}
+            {% if p.duration %}｜ 限时 {{ p.duration }} 分钟{% endif %}
+        </p>
+        {% if p.description %}<p class="hint">{{ p.description }}</p>{% endif %}
+        {% if p.note %}
+        <div class="note-box">
+            <b>📌 补充说明：</b><span style="white-space:pre-wrap">{{ p.note }}</span>
+        </div>
+        {% endif %}
+
+        {% if need_pw %}
+        <form method="POST" class="filter-bar">
+            <input type="hidden" name="action" value="check_pw">
+            <input type="password" name="password" placeholder="请输入试卷密码">
+            <button>解锁并开始</button>
+        </form>
+        {% elif sess and sess.submitted_at %}
+        <a href="/paper/{{ p.id }}/report" class="btn primary">📊 查看报告（得分 {{ sess.total_score }}）</a>
+        {% if p.allow_retake %}
+        <form method="POST" action="/paper/{{ p.id }}/restart" style="margin-top:8px">
+            <input type="hidden" name="mode" value="retake">
+            <button type="submit" class="btn primary"
+                onclick="return confirm('开始新一轮作答？本轮成绩会保留在历史记录中。')">🔄 再来一轮</button>
+        </form>
+        {% endif %}
+        {% elif sess %}
+        <a href="/paper/{{ p.id }}/take" class="btn primary">继续作答</a>
+        {% if left_sec is not none %}
+        <p class="hint">⏱ 剩余 {{ (left_sec // 60) }} 分 {{ (left_sec % 60) }} 秒（退出答题页会自动暂停计时）</p>
+        {% endif %}
+        {% else %}
+        <form method="POST">
+            <input type="hidden" name="action" value="start">
+            <button class="btn primary">开始作答</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if done and done|length > 0 %}
+    <div class="card section">
+        <h3>🕘 我的作答记录（共 {{ done|length }} 轮）</h3>
+        {% for d in done %}
+        <p>第 {{ d.attempt }} 轮：<b>{{ d.total_score }} / {{ d.full_score }}</b>
+            ｜ 答对 {{ d.correct_count }} 题 ｜ {{ d.submitted_at }}
+            <a href="/paper/{{ p.id }}/report?attempt={{ d.attempt }}" class="btn-small">查看</a></p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if sess %}
+    <div class="card section">
+        <h3>题目列表（{{ problems|length }}）</h3>
+        <table class="q-table">
+            <tr><th>#</th><th>题目</th><th>题型</th><th>分值</th></tr>
+            {% for pr in problems %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ pr.title }}</td>
+                <td><span class="tag qtype-{{ pr.qtype }}">{{ qtypes[pr.qtype] }}</span></td>
+                <td>{{ pr.score }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+
+    {% if is_owner %}
+    <div class="card section">
+        <a href="/paper/{{ p.id }}/notes" class="btn">📌 补充说明</a>
+        <a href="/editor/paper/{{ p.id }}" class="btn">✏️ 编辑题目与配图</a>
+        <a href="/paper/{{ p.id }}/images" class="btn">🖼️ 给题目配图</a>
+        <form method="POST" action="/paper/{{ p.id }}/delete" onsubmit="return confirm('确定删除试卷？')" style="margin-top:8px">
+            <button class="btn reject">🗑️ 删除试卷</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card section wb-pick">
+  <h3>📌 挑任意几道题收进错题本</h3>
+  <p class="hint">不限做错与否，勾选题目后选本子即可；不会自动加入。</p>
+  <form method="POST" action="/wrong/add_selected" id="wbPickForm">
+    <input type="hidden" name="kind" value="paper"><input type="hidden" name="pid" value="{{ p.id }}">
+    <input type="hidden" name="uas" value='{{ uas|tojson }}'>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <select name="book_id">{% for b in books %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+      <button class="btn-small primary" type="submit">✅ 加入所选错题本</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 18px;max-height:220px;overflow:auto">
+      {% for pr in problems %}<div style="font-size:13px">
+        <label style="display:inline-flex;gap:5px;align-items:center">
+          <input type="checkbox" class="pick" name="qids" value="{{ pr.id }}"> {{ loop.index }}. {{ (pr.title or pr.content or '题目')[:26] }}</label>
+        {% set _pps = parts_of(pr) if parts_of is defined else [] %}
+        {% if _pps %}
+        <div class="subq-pick" data-qid="{{ pr.id }}" style="margin-left:20px">
+          <label style="font-size:11.5px;cursor:pointer;color:#8a5a00"><input type="checkbox" class="subq-all" data-qid="{{ pr.id }}"> 全收本题</label>
+          <span class="hint" style="font-size:11px">或只收：</span>
+          {% for pp in _pps %}<label class="subq-pick-item" style="font-size:11.5px;cursor:pointer">
+            <input type="checkbox" class="subq-one" data-qid="{{ pr.id }}" data-idx="{{ loop.index0 }}"> 第{{ loop.index }}问</label>{% endfor %}
+        </div>
+        {% endif %}
+      </div>{% endfor %}
+    </div>
+  </form>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script><script src="/static/subq_pick.js"></script></body>
+</html>

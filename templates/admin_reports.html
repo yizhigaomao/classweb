@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>举报处理</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>🚩 举报处理</h1>
+        {% if pending %}<span class="tag pending">{{ pending }} 条待处理</span>{% endif %}
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% for r in reports %}
+    <div class="card report-item {% if r.status %}done{% endif %}">
+        <div class="meta-row">
+            <span class="tag subject">{{ r.subject or '（已删除）' }}</span>
+            <b>{{ r.filename or '资料已被删除' }}</b>
+            {% if r.status %}<span class="tag ac">已处理</span>{% else %}<span class="tag pending">待处理</span>{% endif %}
+        </div>
+        <p class="meta-info">举报人：{{ r.reporter_name }} ｜ 时间：{{ r.created_at }} ｜ 发布者：{{ r.uploader or '-' }}</p>
+        <div class="answer-box">
+            <p><b>举报原因：</b></p>
+            <pre class="answer-text">{{ r.reason }}</pre>
+        </div>
+        {% if not r.status %}
+        <div class="ops">
+            <a href="/admin/report/{{ r.id }}/delete" class="btn-small reject"
+               onclick="return confirm('确定下架该资料？文件将被删除')">🗑️ 下架资料</a>
+            <a href="/admin/report/{{ r.id }}/dismiss" class="btn-small">✅ 驳回举报</a>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty">暂无举报记录</p>
+    {% endfor %}
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

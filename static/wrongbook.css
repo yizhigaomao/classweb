@@ -1,0 +1,129 @@
+/* ==========================================================
+   错题本统一视觉：站内查看 / 打印导出 / PDF 对齐基线
+   由 apply_ui_patch.py 生成。公式由 _mathjax.html 统一渲染。
+   ========================================================== */
+:root{
+  --wb-primary:#1a4fa0; --wb-accent:#1a73e8; --wb-ink:#2b3245;
+  --wb-muted:#8a94a6; --wb-line:#dbe3ef; --wb-dash:#cdd7e6;
+  --wb-paper:#ffffff; --wb-bg:#eef2f8; --wb-soft:#f7f9fd;
+  --wb-ok:#0b6b3a; --wb-ok-bg:#e6f4ea; --wb-bad:#c0392b; --wb-bad-bg:#fff1f0;
+  --wb-radius:14px; --wb-shadow:0 10px 30px rgba(24,52,96,.10);
+}
+.wb-wrap{max-width:1280px;margin:0 auto;padding:16px 14px 48px}
+.wb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,.93);
+  border:1px solid var(--wb-line);border-radius:var(--wb-radius);padding:12px 14px;margin:12px 0;
+  box-shadow:0 3px 14px rgba(24,52,96,.06)}
+.wb-bar h1{font-size:21px;margin:0 6px 0 0;color:var(--wb-primary);font-weight:700;letter-spacing:.3px}
+.wb-bar .grow{flex:1;min-width:100px}
+.wb-bar select,.wb-bar input,.wb-bar button,.wb-bar a.wb-btn{
+  font-size:13px;padding:8px 12px;border-radius:9px;border:1px solid var(--wb-line);
+  background:#fff;color:var(--wb-ink);text-decoration:none;white-space:nowrap;cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,transform .15s}
+.wb-bar select:hover,.wb-bar input:hover,.wb-bar button:hover,.wb-bar a.wb-btn:hover{
+  border-color:var(--wb-accent);box-shadow:0 2px 8px rgba(26,115,232,.14)}
+.wb-bar button:active,.wb-bar a.wb-btn:active{transform:translateY(1px)}
+.wb-bar button:disabled{opacity:.45;cursor:not-allowed}
+.wb-bar a.wb-btn,.wb-bar button.wb-primary{background:var(--wb-accent);color:#fff!important;
+  -webkit-text-fill-color:#fff!important;border-color:var(--wb-accent)}
+.wb-bar button.wb-green{background:#0f9d58;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;border-color:#0f9d58}
+.wb-manage{background:var(--wb-soft);border:1px solid var(--wb-line);border-radius:12px;
+  padding:10px 14px;margin:0 0 12px}
+.wb-manage summary{cursor:pointer;color:var(--wb-primary);font-size:14px;font-weight:600}
+.wb-spread{display:flex;gap:0;background:var(--wb-bg);border:1px solid var(--wb-line);
+  border-radius:var(--wb-radius);padding:16px;overflow-x:auto;box-shadow:var(--wb-shadow)}
+.wb-page{flex:1 1 0;min-width:300px;background:var(--wb-paper);border:1px solid var(--wb-line);
+  position:relative;min-height:660px;border-radius:10px;
+  box-shadow:2px 3px 14px rgba(24,52,96,.09)}
+.wb-page.left{border-radius:10px 4px 4px 10px}
+.wb-page.right{border-radius:4px 10px 10px 4px;border-left:none}
+.wb-badge{position:absolute;right:12px;top:10px;z-index:6;background:var(--wb-ok-bg);color:var(--wb-ok);
+  border:1px solid #9bd3ae;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:700;pointer-events:none}
+.wb-grid{display:grid;grid-template-columns:34% 66%;height:100%;min-height:660px;align-items:stretch}
+.wb-l,.wb-r{border-right:1px dashed var(--wb-dash);display:flex;flex-direction:column;min-width:0}
+.wb-r{border-right:none}
+.wb-box{position:relative;padding:12px 13px;min-height:0;flex:1 1 auto;overflow:hidden}
+/* WB_LAYOUT_V2：左栏信息盒按内容自适应，第二盒占满剩余，避免长题干时中间大段空白 */
+.wb-l .wb-box:first-child,.wb-r .wb-box:first-child{border-bottom:1px dashed var(--wb-dash);flex:0 0 auto}
+.wb-l .wb-box:last-child{flex:1 1 auto}
+.wb-t{font-size:11.5px;color:var(--wb-muted);letter-spacing:1px;margin:0 0 8px;font-weight:700}
+.wb-line{font-size:12.5px;line-height:1.85;color:#33405a;margin:3px 0;word-break:break-word}
+.wb-line b{color:var(--wb-primary);font-weight:600}
+.wb-qtitle{font-size:14px;font-weight:700;color:var(--wb-primary);margin-bottom:7px;line-height:1.6}
+.wb-qbody{font-size:13px;line-height:1.8;color:var(--wb-ink);white-space:pre-wrap;word-break:break-word;
+  max-height:250px;overflow:auto}
+.wb-qbody img{max-width:100%;max-height:200px;border-radius:6px;border:1px solid var(--wb-line);
+  display:block;margin:5px 0}
+.wb-qbody mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}
+.wb-opts{font-size:12.5px;color:#4a556b;line-height:1.75;margin:6px 0}
+.wb-my{font-size:12.5px;color:var(--wb-bad);background:var(--wb-bad-bg);border-radius:8px;
+  padding:6px 9px;margin:7px 0}
+.wb-meta{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10.5px;
+  color:#9aa5b8;z-index:5;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 40%)}
+/* 多小问（apply_subq_patch.py 写入数据后自动生效） */
+.wb-material{margin-bottom:8px;padding:6px 8px;background:var(--wb-soft);border-radius:8px}
+.wb-subq{border-left:3px solid var(--wb-accent);padding:5px 8px;margin:6px 0;
+  background:var(--wb-soft);border-radius:0 8px 8px 0;line-height:1.75}
+.wb-subq-no{font-weight:700;color:var(--wb-primary);margin-right:6px}
+.wb-subq-ans{display:block;margin-top:3px;color:var(--wb-bad);font-size:12px}
+/* 打印 / 导出：与站内同一套类名，仅覆盖纸张尺寸 */
+body.wb-print{margin:0;padding:0;background:#fff}
+/* WB_FLOW_V3：一题一页，内容自然排布；不设最小高度，避免左栏留白/多出空白页 */
+.wb-print-sheet{width:210mm;position:relative;padding:6mm;box-sizing:border-box;
+  page-break-after:always;break-after:page}
+.wb-print-sheet:last-child{page-break-after:auto;break-after:auto}
+.wb-print-sheet .wb-page{width:100%;height:auto;min-height:0;flex:none;border-radius:6px;
+  border:1px solid var(--wb-line);box-shadow:none}
+.wb-print-sheet .wb-grid{min-height:0;height:auto;align-items:start}
+.wb-print-sheet .wb-l,.wb-print-sheet .wb-r{display:flex;flex-direction:column;min-width:0;height:auto}
+.wb-print-sheet .wb-page.left,.wb-print-sheet .wb-page.right{border-radius:6px;border-left:1px solid var(--wb-line)}
+.wb-print-sheet .wb-page.left:after,.wb-print-sheet .wb-page.right:before{display:none}
+.wb-print-sheet .wb-qbody{max-height:none;overflow:visible}
+.wb-print-sheet .wb-box{overflow:visible!important;min-height:0;flex:0 0 auto}
+.wb-print-sheet .wb-qtitle,.wb-print-sheet .wb-qbody,.wb-print-sheet .wb-subq,
+.wb-print-sheet .wb-material,.wb-print-sheet .wb-opts,.wb-print-sheet .wb-my{
+  page-break-inside:avoid;break-inside:avoid}
+.wb-print-sheet .wb-meta{position:static;margin-top:6px;text-align:right;font-size:9pt;color:#8894a8}
+.no-print{position:fixed;right:14px;top:14px;background:var(--wb-accent);color:#fff;
+  padding:10px 16px;border-radius:10px;font-size:13px;z-index:10;cursor:pointer;
+  box-shadow:0 4px 14px rgba(26,115,232,.3)}
+@media print{.no-print{display:none!important}}
+
+
+/* ===== WB_FIX_V1 复习计划横排一行（避免遮挡下面文字） ===== */
+.wb-plan-line{display:flex;align-items:center;gap:5px;white-space:nowrap;
+  overflow:hidden;font-size:11.5px;line-height:1.5;margin:2px 0}
+.wb-plan-line .wb-stars{gap:1px;flex:none}
+.wb-plan-line .wb-stars i{font-size:13px}
+.wb-plan-line .hint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.wb-print-sheet .wb-plan-line{font-size:9.5pt}
+.wb-print-sheet .wb-plan-line .wb-stars{font-size:11pt;letter-spacing:1px}
+@media(max-width:900px){
+  .wb-wrap{padding:10px 8px 32px}
+  .wb-spread{flex-direction:column;gap:14px;padding:10px}
+  .wb-page{min-height:600px;width:100%}
+  .wb-page.right{border-left:1px solid var(--wb-line)}
+  .wb-page.right:before,.wb-page.left:after{display:none}
+  .wb-grid{min-height:600px}
+  .wb-bar{padding:10px}
+}
+
+
+/* ===== WB_EXPORT_V2：文字溢出与打印色彩修复 ===== */
+/* 站内：长题干允许滚动，不再被 overflow:hidden 直接裁掉 */
+.wb-box{overflow:auto;overflow-wrap:anywhere;word-break:break-word}
+.wb-qbody,.wb-line,.wb-opts,.wb-my,.wb-subq,.wb-material{overflow-wrap:anywhere}
+/* WB_FLOW_V2：打印时题干高度随内容自适应，正解区被自然推下去，不再重叠 */
+.wb-print-sheet .wb-box{overflow:visible!important;min-height:0;flex:0 0 auto}
+.wb-print-sheet .wb-l .wb-box:first-child,
+.wb-print-sheet .wb-r .wb-box:first-child{flex:0 0 auto}
+.wb-print-sheet .wb-qbody{max-height:none;overflow:visible}
+.wb-print-sheet .wb-r .wb-box.has-fill{margin-top:5mm;page-break-inside:avoid}
+.wb-print-sheet .wb-qbody img{max-height:60mm;object-fit:contain}
+/* 保留背景色 / 边框色，否则浏览器打印默认会丢掉配图底色 */
+@media print{
+  html,body,.wb-print-sheet,.wb-page,.wb-box{
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .no-print{display:none!important}
+}

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>重练 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.res-tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:4px;padding:1px 7px;font-size:12px;margin-right:5px}
+.res-code{font-family:Consolas,monospace;background:#1f2430;color:#a5f3fc;padding:2px 7px;border-radius:4px;letter-spacing:1px}
+.res-q{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fff}
+.res-q .stem{font-weight:600;margin-bottom:6px}
+.res-q .ans{color:#15803d;font-size:13px;margin-top:6px}
+.res-q .exp{color:#6b7280;font-size:13px;margin-top:3px}
+.res-q .chk{display:block;font-size:14px;margin:3px 0}
+.res-thumb{width:110px;max-height:80px;object-fit:cover;border-radius:6px;border:1px solid #ddd}
+.res-img{max-width:100%;max-height:340px;border-radius:6px;margin:6px 0}
+pre.fmt{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.55}
+.ok{color:#15803d;font-weight:700} .bad{color:#dc2626;font-weight:700}
+</style><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container">
+
+<div class="header"><h1>🔁 重练 · {{ b.name }}</h1><a class="btn-small" href="/res/book/{{ b.id }}">← 返回</a></div>
+<p class="hint">只练未掌握的题；答对会自动标记为掌握，答错留在本里下次再练。</p>
+<form method="POST">
+{% for q in items %}
+<div class="res-q">
+  <div class="stem">{{ loop.index }}. [{{ qtypes[q.qtype] }}] {{ q.stem }}</div>
+  {% for o in q.opts %}<label class="chk">
+    <input type="{% if q.qtype=='multi' %}checkbox{% else %}radio{% endif %}" name="q_{{ q.iid }}" value="{{ o[:1] }}"> {{ o }}</label>{% endfor %}
+  {% if q.qtype=='judge' %}
+    <label class="chk"><input type="radio" name="q_{{ q.iid }}" value="对"> 对</label>
+    <label class="chk"><input type="radio" name="q_{{ q.iid }}" value="错"> 错</label>
+  {% elif q.qtype=='fill' %}<input name="q_{{ q.iid }}" style="width:100%" placeholder="填写答案">
+  {% elif q.qtype=='subjective' %}<textarea name="q_{{ q.iid }}" rows="3" style="width:100%"></textarea>
+    <label class="chk"><input type="checkbox" name="self_{{ q.iid }}" value="1"> ✅ 我答对了</label>{% endif %}
+</div>
+{% else %}<p class="empty">没有未掌握的题了 🎉</p>{% endfor %}
+{% if items %}<button class="btn-small primary" type="submit">📤 提交重练</button>{% endif %}
+</form>
+</div>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

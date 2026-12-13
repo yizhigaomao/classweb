@@ -1,0 +1,824 @@
+/* ===== 限定主题系统 ===== */
+/* 背景层固定在最底，不影响任何交互 */
+#theme-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;}
+
+/* ---------- 秋日限定 ---------- */
+body.theme-autumn{
+  background-color:#f3b268;
+  background-image:url("/static/autumn_forest.svg");
+  background-size:cover;
+  background-position:center bottom;
+  background-repeat:no-repeat;
+  background-attachment:fixed;
+}
+body.theme-autumn .card,
+body.theme-autumn .section,
+body.theme-autumn .stat-box{background:rgba(255,250,240,.90);border-radius:12px;}
+body.theme-autumn .container{background:rgba(255,250,240,.72);border-radius:14px;
+  padding:16px 20px;box-shadow:0 6px 22px rgba(120,60,10,.18);}
+body.theme-autumn h1,body.theme-autumn h2{color:#8a4b16;}
+body.theme-autumn .hint,body.theme-autumn .muted{color:#8a6a45;}
+
+/* 导航栏：浅奶油色 */
+body.theme-autumn .navbar{background:rgba(255,247,231,.94);border-bottom:1px solid #e8c98a;
+  box-shadow:0 1px 8px rgba(140,80,20,.14);}
+body.theme-autumn .nav-links a{color:#8a5a24;}
+body.theme-autumn .nav-links a:hover{color:#d97706;}
+body.theme-autumn .nav-links a.me,
+body.theme-autumn .nav-links a.active{color:#c2410c;font-weight:600;}
+
+/* 时段光线：叠加一层可调色覆盖，随本地时间切换 */
+#theme-light{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  transition:background 2s linear;}
+body.tl-dawn  #theme-light{background:linear-gradient(180deg,rgba(255,183,94,.26),rgba(255,140,60,.10));}
+body.tl-noon  #theme-light{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,240,200,.05));}
+body.tl-dusk  #theme-light{background:linear-gradient(180deg,rgba(255,120,50,.32),rgba(180,70,20,.18));}
+body.tl-night #theme-light{background:linear-gradient(180deg,rgba(30,40,80,.40),rgba(15,20,45,.28));}
+body.theme-autumn.tl-night .container,
+body.theme-autumn.tl-night .card,
+body.theme-autumn.tl-night .section,
+body.theme-autumn.tl-night .stat-box{background:rgba(248,244,236,.88);}
+
+/* ---------- 冬日限定（冰蓝雪原 / 雪人 / 时段光线） ---------- */
+body.theme-winter{
+  background-color:#cfe0f0;
+  background-image:url("/static/winter_forest.svg");
+  background-size:cover;
+  background-position:center bottom;
+  background-repeat:no-repeat;
+  background-attachment:fixed;
+  color:#274b66;
+}
+body.theme-winter .card,
+body.theme-winter .section,
+body.theme-winter .stat-box{background:rgba(247,252,255,.92);border-radius:12px;}
+body.theme-winter .container{background:rgba(247,252,255,.80);border-radius:14px;
+  padding:16px 20px;box-shadow:0 6px 24px rgba(30,70,110,.18);}
+/* 文字配色：标题 / 次要文字 / 链接 / 表格 */
+body.theme-winter h1,body.theme-winter h2{color:#1b4a72;}
+body.theme-winter h3,body.theme-winter h4{color:#26587f;}
+body.theme-winter .hint,body.theme-winter .muted{color:#57738c;}
+body.theme-winter a{color:#185f92;}
+body.theme-winter table,body.theme-winter td,body.theme-winter th{color:#274b66;}
+body.theme-winter td,body.theme-winter th{border-color:rgba(40,90,130,.14);}
+body.theme-winter input,body.theme-winter select,body.theme-winter textarea{
+  background:rgba(255,255,255,.94);color:#21405a;border-color:rgba(40,90,130,.28);}
+/* 导航栏：冰蓝玻璃 */
+body.theme-winter .navbar{background:rgba(240,248,255,.94);border-bottom:1px solid #bcd8ec;
+  box-shadow:0 1px 10px rgba(40,90,130,.16);}
+body.theme-winter .nav-links a{color:#2f5d80;}
+body.theme-winter .nav-links a:not(.active):hover{color:#0f6fb0;
+  background:linear-gradient(135deg,#eaf5ff,#dceeff);}
+body.theme-winter .nav-links a.me{color:#0f6fb0;}
+/* 导航栏选中框（当前页胶囊）：覆盖 style.css 的蓝紫 important 配色 */
+body.theme-winter .nav-links a.active{color:#fff!important;-webkit-text-fill-color:#fff!important;
+  background:linear-gradient(135deg,#3f8fd6,#5a6fe0)!important;
+  box-shadow:0 6px 16px rgba(63,143,214,.36)!important;font-weight:600;}
+body.theme-winter .logo{color:#1b4a72;}
+/* 时段光线：冬日偏冷 */
+body.theme-winter.tl-dawn  #theme-light{background:linear-gradient(180deg,rgba(190,214,240,.30),rgba(255,224,190,.12));}
+body.theme-winter.tl-noon  #theme-light{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(210,232,250,.06));}
+body.theme-winter.tl-dusk  #theme-light{background:linear-gradient(180deg,rgba(120,140,200,.26),rgba(70,90,150,.14));}
+body.theme-winter.tl-night #theme-light{background:linear-gradient(180deg,rgba(24,36,66,.42),rgba(12,20,40,.30));}
+body.theme-winter.tl-night .container,
+body.theme-winter.tl-night .card,
+body.theme-winter.tl-night .section,
+body.theme-winter.tl-night .stat-box{background:rgba(244,249,255,.90);}
+/* 天气联动 */
+body.theme-winter.is-rain #theme-bg{filter:brightness(.92) saturate(.9);}
+body.theme-winter.is-snow #theme-bg{filter:brightness(1.05) saturate(.92);}
+body.theme-winter.is-snow .raindrop{background:linear-gradient(180deg,transparent,rgba(210,230,250,.85));}
+
+/* ---------- 雪人（左下角，纯 CSS 绘制） ---------- */
+#theme-snowman{position:fixed;left:14px;bottom:10px;width:96px;height:120px;
+  z-index:6;pointer-events:none;}
+#theme-snowman .sm{position:absolute;inset:0;animation:sm-bob 7s ease-in-out infinite;}
+@keyframes sm-bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+.sm-shadow{position:absolute;left:6px;bottom:2px;width:84px;height:14px;
+  background:rgba(120,160,195,.35);border-radius:50%;filter:blur(2px);}
+.sm-base{position:absolute;left:12px;bottom:8px;width:68px;height:68px;border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#ffffff,#d9e8f5);
+  box-shadow:inset -6px -6px 12px rgba(150,180,210,.45);}
+.sm-head{position:absolute;left:26px;top:18px;width:44px;height:44px;border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#ffffff,#e0edf8);z-index:2;
+  box-shadow:inset -4px -4px 9px rgba(150,180,210,.4);}
+.sm-eye{position:absolute;top:14px;width:5px;height:5px;background:#2b3a46;border-radius:50%;
+  animation:sm-blink 5s infinite;}
+.sm-eye.e1{left:12px;} .sm-eye.e2{left:28px;}
+@keyframes sm-blink{0%,92%,100%{transform:scaleY(1);}95%{transform:scaleY(.1);}}
+.sm-nose{position:absolute;top:20px;left:19px;width:0;height:0;
+  border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:13px solid #e8853a;}
+.sm-scarf{position:absolute;left:20px;top:50px;width:56px;height:11px;background:#c0453f;
+  border-radius:6px;z-index:3;}
+.sm-scarf::after{content:"";position:absolute;right:8px;top:8px;width:12px;height:26px;
+  background:#c0453f;border-radius:0 0 6px 6px;transform:rotate(8deg);}
+.sm-arm{position:absolute;top:44px;width:44px;height:5px;background:#7a5a44;border-radius:3px;}
+.sm-arm.a1{left:-14px;transform:rotate(28deg);} .sm-arm.a2{right:-14px;transform:rotate(-28deg);}
+/* 帽子是 .sm-head(44px) 的子元素，按头部居中：left=(44-36)/2=4，帽檐再居中 */
+.sm-hat{position:absolute;left:4px;top:-8px;width:36px;height:20px;background:#3a4a63;
+  border-radius:8px 8px 3px 3px;z-index:4;}
+.sm-hat::after{content:"";position:absolute;left:-8px;top:17px;width:52px;height:6px;
+  background:#2b3a52;border-radius:4px;}
+
+/* ---------- 落叶 / 雪花（飘在内容之上，不挡点击） ---------- */
+#theme-fall{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;}
+.leaf{position:absolute;top:0;left:0;pointer-events:none;will-change:transform;
+  animation-name:leaf-fall;animation-timing-function:linear;animation-iteration-count:infinite;}
+@keyframes leaf-fall{
+  0%{transform:translate3d(0,-10vh,0);opacity:0;}
+  7%{opacity:.95;}
+  90%{opacity:.9;}
+  100%{transform:translate3d(var(--lx,40px),110vh,0);opacity:0;}
+}
+.leaf i{display:block;width:100%;height:100%;
+  background:linear-gradient(135deg,#f2b134,#d97706);
+  border-radius:80% 0 80% 0;box-shadow:inset 0 0 0 1px rgba(160,90,10,.35);
+  animation:leaf-sway 3s ease-in-out infinite alternate;}
+@keyframes leaf-sway{from{transform:rotate(-32deg) scaleX(.88);}to{transform:rotate(32deg) scaleX(1);}}
+.leaf.l2 i{background:linear-gradient(135deg,#e8a33d,#b45309);}
+.leaf.l3 i{background:linear-gradient(135deg,#d98324,#92400e);border-radius:0 80% 0 80%;}
+.leaf.snow i{background:#fff;border-radius:50%;box-shadow:0 0 7px rgba(255,255,255,.9);}
+.leaf.snow i{animation:none;}
+
+/* ---------- 雨 ---------- */
+#theme-rain{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;}
+.raindrop{position:absolute;width:1.5px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(220,235,255,.85));
+  animation:theme-rain-fall linear infinite;}
+@keyframes theme-rain-fall{from{transform:translateY(-12vh);}to{transform:translateY(112vh);}}
+body.is-rain #theme-light{background:linear-gradient(180deg,rgba(70,85,110,.38),rgba(50,60,85,.28));}
+
+/* ---------- 松鼠（左下角，纯 CSS 绘制，整体不出容器） ---------- */
+#theme-squirrel{position:fixed;left:14px;bottom:10px;width:104px;height:112px;
+  z-index:6;pointer-events:none;}
+#theme-squirrel .sq{position:absolute;inset:0;animation:sq-hop 6.5s ease-in-out infinite;}
+@keyframes sq-hop{
+  0%,72%,100%{transform:translateY(0) rotate(0);}
+  76%{transform:translateY(-16px) rotate(-4deg);}
+  80%{transform:translateY(0) rotate(2deg);}
+  84%{transform:translateY(-9px) rotate(-2deg);}
+  88%{transform:translateY(0) rotate(0);}
+}
+.sq-tail{position:absolute;left:0;bottom:10px;width:46px;height:68px;
+  background:radial-gradient(ellipse at 60% 80%,#cd7b42,#8b4513);
+  border-radius:50% 40% 55% 60%;transform-origin:60% 90%;
+  animation:sq-tail 2.4s ease-in-out infinite;}
+@keyframes sq-tail{0%,100%{transform:rotate(-8deg) scaleY(1);}50%{transform:rotate(10deg) scaleY(1.06);}}
+.sq-body{position:absolute;left:32px;bottom:8px;width:46px;height:44px;
+  background:linear-gradient(160deg,#c2703a,#8b4513);border-radius:52% 48% 44% 56%;}
+.sq-belly{position:absolute;left:42px;bottom:10px;width:26px;height:28px;
+  background:rgba(255,231,199,.88);border-radius:50%;}
+.sq-head{position:absolute;left:60px;top:32px;width:34px;height:32px;
+  background:linear-gradient(160deg,#cd7b42,#8b4513);border-radius:50% 50% 46% 46%;z-index:2;}
+.sq-ear{position:absolute;top:-8px;left:5px;width:11px;height:13px;
+  background:#a85c2c;border-radius:60% 60% 40% 40%;transform:rotate(-12deg);}
+.sq-ear.e2{left:19px;transform:rotate(12deg);}
+.sq-eye{position:absolute;top:12px;left:20px;width:6px;height:6px;background:#2b1608;border-radius:50%;
+  animation:sq-blink 5s infinite;}
+@keyframes sq-blink{0%,92%,100%{transform:scaleY(1);}95%{transform:scaleY(.1);}}
+.sq-nose{position:absolute;top:20px;left:28px;width:5px;height:4px;background:#3a1f0c;border-radius:50%;}
+.sq-acorn{position:absolute;left:70px;top:56px;width:13px;height:11px;opacity:0;
+  background:linear-gradient(180deg,#a9713a,#6b4423);border-radius:0 0 50% 50%;}
+#theme-squirrel.eat .sq-acorn{animation:sq-eat 6.5s ease-in-out infinite;}
+@keyframes sq-eat{0%,70%{opacity:0;}74%,84%{opacity:1;}88%,100%{opacity:0;}}
+
+/* ---------- 信封彩蛋 ---------- */
+#theme-letter{position:fixed;right:24px;bottom:24px;z-index:9998;
+  width:62px;height:62px;cursor:pointer;border:none;
+  background:linear-gradient(140deg,#f4faff,#cfe4f7);
+  border-radius:12px;box-shadow:0 6px 20px rgba(40,90,140,.35);
+  display:flex;align-items:center;justify-content:center;font-size:30px;
+  animation:letter-breathe 2.2s ease-in-out infinite;}
+@keyframes letter-breathe{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-7px) scale(1.05);}}
+#theme-letter .dot{position:absolute;top:-4px;right:-4px;width:14px;height:14px;background:#e53935;
+  border-radius:50%;border:2px solid #fff;}
+
+.letter-mask{position:fixed;inset:0;z-index:9999;background:rgba(30,52,80,.58);
+  display:flex;align-items:center;justify-content:center;padding:16px;}
+.letter-card{max-width:520px;width:100%;background:linear-gradient(170deg,#f7fbff,#e6f1fb);
+  border-radius:16px;padding:28px 30px;box-shadow:0 18px 50px rgba(0,0,0,.35);
+  border:1px solid #bcd8ec;max-height:88vh;overflow:auto;}
+.letter-card h3{color:#1b4a72;margin:0 0 14px;font-size:21px;}
+.letter-body{font-size:15px;line-height:2;color:#2f536e;white-space:pre-wrap;}
+.letter-sign{text-align:right;color:#4a7797;margin-top:14px;font-size:14px;}
+.letter-ok{margin-top:20px;width:100%;padding:12px;font-size:16px;border:none;border-radius:10px;
+  background:linear-gradient(135deg,#4f9ad8,#3a6fc0);color:#fff;cursor:pointer;}
+.letter-ok:hover{opacity:.92;}
+.letter-fly{position:fixed;right:24px;bottom:24px;font-size:30px;z-index:9998;
+  animation:letter-fly 1.5s ease-in forwards;pointer-events:none;}
+@keyframes letter-fly{
+  to{transform:translate(180px,-160px) rotate(45deg) scale(.4);opacity:0;}
+}
+
+/* ---------- 装扮页 ---------- */
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;}
+.theme-card{border:1px solid #e3e0d8;border-radius:12px;padding:14px;background:#fff;}
+.theme-card.locked{opacity:.62;background:#faf9f6;}
+.theme-prev{height:74px;border-radius:9px;margin-bottom:10px;border:1px solid rgba(0,0,0,.08);
+  display:flex;align-items:flex-end;justify-content:flex-start;padding:8px;font-size:22px;
+  background-size:cover;background-position:center bottom;}
+.theme-prev.autumn{background-image:url("/static/autumn_forest.svg");
+  background-color:#f3b268;}
+.theme-prev.winter{background-image:url("/static/winter_forest.svg");
+  background-color:#cfe0f0;}
+.theme-prev.def{background:linear-gradient(160deg,#f0f2f5,#d8dde5);}
+.theme-card h4{margin:0 0 6px;font-size:16px;}
+.theme-card .how{color:#888;font-size:12px;margin:6px 0 10px;}
+.theme-card .tag-on{display:inline-block;background:#0f9d58;color:#fff;padding:3px 9px;
+  border-radius:20px;font-size:12px;}
+.theme-card .btn-small{margin-top:8px;}
+
+/* =========================================================
+   新增限定主题：星夜 / 城镇 / 山河 / 雪山 / 森林
+   ========================================================= */
+.theme-prev.starry{background-image:url("/static/night_sky.svg");background-color:#0b1030;}
+.theme-prev.town{background-image:url("/static/town_dusk.svg");background-color:#e8a06a;}
+.theme-prev.shanhe{background-image:url("/static/mountain_river.svg");background-color:#dbe8e6;}
+.theme-prev.snowpeak{background-image:url("/static/snow_peak.svg");background-color:#cfe6f2;}
+.theme-prev.forest{background-image:url("/static/forest_green.svg");background-color:#8fbf7a;}
+
+/* ---- 通用：内容底板（浅色主题） ---- */
+body.theme-shanhe .container,
+body.theme-snowpeak .container,
+body.theme-forest .container{background:rgba(255,255,255,.74);border-radius:14px;
+  padding:16px 20px;box-shadow:0 6px 22px rgba(20,50,40,.16);}
+body.theme-shanhe .card,body.theme-shanhe .section,body.theme-shanhe .stat-box,
+body.theme-snowpeak .card,body.theme-snowpeak .section,body.theme-snowpeak .stat-box,
+body.theme-forest .card,body.theme-forest .section,body.theme-forest .stat-box{
+  background:rgba(255,255,255,.90);border-radius:12px;}
+body.theme-forest h1,body.theme-forest h2{color:#24522c;}
+body.theme-shanhe h1,body.theme-shanhe h2{color:#2f4f4f;}
+body.theme-snowpeak h1,body.theme-snowpeak h2{color:#1d4f6b;}
+
+/* ---- 通用：内容底板（深色主题） ---- */
+body.theme-starry .container,
+body.theme-town .container{background:rgba(22,26,48,.66);border-radius:14px;
+  padding:16px 20px;box-shadow:0 6px 22px rgba(0,0,0,.35);}
+body.theme-starry .card,body.theme-starry .section,body.theme-starry .stat-box,
+body.theme-town .card,body.theme-town .section,body.theme-town .stat-box{
+  background:rgba(30,36,62,.82);border-radius:12px;border-color:rgba(255,255,255,.10);}
+body.theme-starry,body.theme-town{color:#e8ecf7;}
+body.theme-starry h1,body.theme-starry h2,body.theme-starry h3,body.theme-starry h4,
+body.theme-town h1,body.theme-town h2,body.theme-town h3,body.theme-town h4{color:#ffe9b8;}
+body.theme-starry .hint,body.theme-starry .muted,
+body.theme-town .hint,body.theme-town .muted{color:#b8c2dd;}
+body.theme-starry a,body.theme-town a{color:#9ec3ff;}
+body.theme-starry table,body.theme-town table{color:#e8ecf7;}
+body.theme-starry td,body.theme-starry th,
+body.theme-town td,body.theme-town th{border-color:rgba(255,255,255,.12);}
+body.theme-starry input,body.theme-starry select,body.theme-starry textarea,
+body.theme-town input,body.theme-town select,body.theme-town textarea{
+  background:rgba(255,255,255,.10);color:#eef2ff;border-color:rgba(255,255,255,.22);}
+
+/* ---- 背景 ---- */
+body.theme-starry{background-color:#0b1030;background-image:url("/static/night_sky.svg");
+  background-size:cover;background-position:center bottom;background-repeat:no-repeat;background-attachment:fixed;}
+body.theme-town{background-color:#e8a06a;background-image:url("/static/town_dusk.svg");
+  background-size:cover;background-position:center bottom;background-repeat:no-repeat;background-attachment:fixed;}
+body.theme-shanhe{background-color:#dbe8e6;background-image:url("/static/mountain_river.svg");
+  background-size:cover;background-position:center bottom;background-repeat:no-repeat;background-attachment:fixed;}
+body.theme-snowpeak{background-color:#cfe6f2;background-image:url("/static/snow_peak.svg");
+  background-size:cover;background-position:center bottom;background-repeat:no-repeat;background-attachment:fixed;}
+body.theme-forest{background-color:#8fbf7a;background-image:url("/static/forest_green.svg");
+  background-size:cover;background-position:center bottom;background-repeat:no-repeat;background-attachment:fixed;}
+
+/* ---- 星星 / 流星 ---- */
+#theme-stars{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;}
+.star{position:absolute;background:#fff;border-radius:50%;
+  animation:star-tw linear infinite;}
+@keyframes star-tw{0%,100%{opacity:.15;transform:scale(.7);}50%{opacity:1;transform:scale(1.15);}}
+.shoot{position:absolute;height:2px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff,rgba(255,255,255,0));
+  border-radius:2px;animation:shoot-run 1.4s linear forwards;}
+@keyframes shoot-run{
+  0%{transform:translate3d(0,0,0) rotate(22deg);opacity:0;}
+  12%{opacity:1;}
+  100%{transform:translate3d(320px,132px,0) rotate(22deg);opacity:0;}
+}
+
+/* ---- 极光（星夜 / 雪山） ---- */
+#theme-aurora{position:fixed;left:-10%;right:-10%;top:0;height:46vh;z-index:3;pointer-events:none;
+  overflow:hidden;opacity:.5;}
+#theme-aurora i{position:absolute;inset:-20% -10% auto -10%;height:70%;
+  background:linear-gradient(100deg,rgba(80,255,200,0),rgba(90,240,200,.55),
+             rgba(120,160,255,.42),rgba(190,120,255,0));
+  filter:blur(28px);animation:aurora-mv 18s ease-in-out infinite alternate;}
+#theme-aurora i:nth-child(2){background:linear-gradient(80deg,rgba(255,255,255,0),
+  rgba(160,220,255,.45),rgba(120,255,220,0));animation-duration:24s;animation-direction:alternate-reverse;}
+@keyframes aurora-mv{from{transform:translateX(-8%) skewX(-8deg);}to{transform:translateX(10%) skewX(10deg);}}
+
+/* ---- 流云（城镇 / 山河） ---- */
+#theme-cloud{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;}
+.cloud{position:absolute;background:rgba(255,255,255,.55);border-radius:50%;
+  filter:blur(6px);animation:cloud-mv linear infinite;}
+@keyframes cloud-mv{from{transform:translateX(-26vw);}to{transform:translateX(112vw);}}
+body.theme-town .cloud{background:rgba(255,214,160,.5);}
+
+/* ---- 飞鸟（山河） ---- */
+#theme-bird{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;}
+.bird{position:absolute;font-size:16px;color:#3d5b57;opacity:.75;
+  animation:bird-fly linear infinite;}
+@keyframes bird-fly{
+  0%{transform:translate(-12vw,0) scale(.8);opacity:0;}
+  10%{opacity:.8;}
+  50%{transform:translate(45vw,-40px) scale(1);}
+  90%{opacity:.7;}
+  100%{transform:translate(108vw,24px) scale(.85);opacity:0;}
+}
+
+/* ---- 萤火虫（森林） ---- */
+#theme-bug{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;}
+.bug{position:absolute;width:5px;height:5px;border-radius:50%;
+  background:#fff8a8;box-shadow:0 0 8px 3px rgba(255,246,140,.85);
+  animation:bug-fly ease-in-out infinite alternate;}
+@keyframes bug-fly{
+  0%{transform:translate3d(0,0,0);opacity:.15;}
+  40%{opacity:.95;}
+  100%{transform:translate3d(var(--bx,60px),var(--by,-50px),0);opacity:.2;}
+}
+
+/* ---- 林间光斑（森林） ---- */
+#theme-spot{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden;}
+.spot{position:absolute;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,251,200,.85),rgba(255,251,200,0) 70%);
+  animation:spot-breathe 7s ease-in-out infinite;}
+@keyframes spot-breathe{0%,100%{opacity:.18;transform:scale(.9);}50%{opacity:.6;transform:scale(1.12);}}
+
+/* =========================================================
+   动态特效总开关：关掉后所有主题都不再播放任何动画
+   ========================================================= */
+body.no-motion #theme-fall,
+body.no-motion #theme-rain,
+body.no-motion #theme-stars,
+body.no-motion #theme-aurora,
+body.no-motion #theme-cloud,
+body.no-motion #theme-bird,
+body.no-motion #theme-bug,
+body.no-motion #theme-spot{display:none !important;}
+body.no-motion #theme-squirrel,
+body.no-motion #theme-snowman{display:none !important;}
+body.no-motion #theme-letter{animation:none !important;}
+body.no-motion .leaf,body.no-motion .star,body.no-motion .shoot,
+body.no-motion .cloud,body.no-motion .bird,body.no-motion .bug,
+body.no-motion .spot,body.no-motion .raindrop{animation:none !important;}
+
+/* ===== 天气联动：所有主题共用 ===== */
+body.is-rain #theme-light{
+  background:linear-gradient(180deg,rgba(70,85,110,.42),rgba(50,60,85,.30));}
+body.is-snow #theme-light{
+  background:linear-gradient(180deg,rgba(190,214,238,.30),rgba(225,238,250,.22));}
+
+/* 星夜：雨夜云层压暗、星星变淡；雪夜偏冷蓝 */
+body.theme-starry.is-rain #theme-stars .star{opacity:.35;}
+body.theme-starry.is-rain #theme-aurora{opacity:.25;}
+body.theme-starry.is-rain .raindrop{background:linear-gradient(180deg,transparent,rgba(140,170,225,.85));}
+body.theme-starry.is-snow #theme-stars .star{opacity:.75;}
+
+/* 城镇：雨夜窗户透暖光；雪天屋顶更亮 */
+body.theme-town.is-rain #theme-bg{filter:brightness(.82) saturate(.9);}
+body.theme-town.is-rain .raindrop{background:linear-gradient(180deg,transparent,rgba(200,215,240,.8));}
+body.theme-town.is-snow #theme-bg{filter:brightness(1.06) saturate(.86);}
+
+/* 山河：雨幕加水墨晕染；雪天远山覆白 */
+body.theme-shanhe.is-rain #theme-bg{filter:brightness(.9) saturate(.75) contrast(1.05);}
+body.theme-shanhe.is-rain .raindrop{opacity:.5;height:22px;}
+body.theme-shanhe.is-snow #theme-bg{filter:brightness(1.08) saturate(.6);}
+
+/* 雪山：雨夹雪偏灰；雪天更凛冽 */
+body.theme-snowpeak.is-rain #theme-bg{filter:brightness(.9);}
+body.theme-snowpeak.is-snow #theme-bg{filter:brightness(1.05) contrast(1.05);}
+
+/* 森林：雨中光斑收敛、萤火虫躲起来；雪天林间静谧 */
+body.theme-forest.is-rain #theme-spot .spot{opacity:.35;}
+body.theme-forest.is-rain #theme-bug .bug{opacity:.15;}
+body.theme-forest.is-rain #theme-bg{filter:brightness(.86) saturate(1.05);}
+body.theme-forest.is-snow #theme-bug .bug{opacity:.3;}
+body.theme-forest.is-snow #theme-bg{filter:brightness(1.05) saturate(.8);}
+
+/* 秋日：雨中叶更少更慢 */
+body.theme-autumn.is-rain #theme-bg{filter:brightness(.88) saturate(.95);}
+body.theme-autumn.is-snow #theme-bg{filter:brightness(1.06) saturate(.85);}
+
+
+/* ==================== UI_THEME_V1 主题美化 ==================== */
+/* 所有主题的内容底板统一升级：玻璃质感 + 多层柔光 */
+body[class*="theme-"] .container{border-radius:18px;
+  box-shadow:0 14px 42px rgba(20,32,70,.16);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
+body[class*="theme-"] .card,
+body[class*="theme-"] .section,
+body[class*="theme-"] .stat-box{border-radius:var(--ui-radius);
+  box-shadow:0 8px 24px rgba(20,32,70,.10);
+  border:1px solid rgba(255,255,255,.45);}
+body[class*="theme-"] .navbar{border-radius:0 0 18px 18px;
+  -webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);}
+
+/* 装扮页卡片 */
+.theme-grid{gap:18px;}
+.theme-card{border-radius:16px;padding:16px;border:1px solid var(--ui-line);
+  background:rgba(255,255,255,.94);box-shadow:var(--ui-shadow);
+  transition:transform .2s,box-shadow .2s,border-color .2s;}
+.theme-card:hover{transform:translateY(-3px);box-shadow:var(--ui-shadow-hi);}
+.theme-card.is-active{border-color:rgba(79,124,247,.55);
+  box-shadow:0 10px 28px rgba(79,124,247,.20);}
+.theme-card.locked{opacity:.66;}
+.theme-prev{height:88px;border-radius:12px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);}
+.theme-prev.default{background:linear-gradient(160deg,#f7faff,#e3ebfa);}
+.theme-card h4{color:var(--ui-ink);font-size:16px;letter-spacing:.2px;}
+.theme-card .tag-on{border-radius:999px;padding:4px 11px;
+  background:linear-gradient(135deg,#4f7cf7,#7b61ff);
+  box-shadow:0 4px 12px rgba(79,124,247,.28);}
+
+/* ---------- 6 款新主题（纯 CSS，不依赖 JS 装饰层） ---------- */
+body.theme-sakura,body.theme-ocean,body.theme-dawn,
+body.theme-aurora,body.theme-paper,body.theme-mint{
+  background-repeat:no-repeat;background-attachment:fixed;
+  background-size:180% 180%;
+  animation:ui-theme-drift 28s ease-in-out infinite alternate;}
+@keyframes ui-theme-drift{from{background-position:0% 50%;}to{background-position:100% 50%;}}
+body.no-motion.theme-sakura,body.no-motion.theme-ocean,body.no-motion.theme-dawn,
+body.no-motion.theme-aurora,body.no-motion.theme-paper,body.no-motion.theme-mint{
+  animation:none;}
+@media (prefers-reduced-motion:reduce){
+  body.theme-sakura,body.theme-ocean,body.theme-dawn,
+  body.theme-aurora,body.theme-paper,body.theme-mint{animation:none;}}
+
+/* 浅色 5 款共用的底板与文字 */
+body.theme-sakura .container,body.theme-ocean .container,
+body.theme-dawn .container,body.theme-paper .container,
+body.theme-mint .container{background:rgba(255,255,255,.74);}
+body.theme-sakura .card,body.theme-sakura .section,body.theme-sakura .stat-box,
+body.theme-ocean .card,body.theme-ocean .section,body.theme-ocean .stat-box,
+body.theme-dawn .card,body.theme-dawn .section,body.theme-dawn .stat-box,
+body.theme-paper .card,body.theme-paper .section,body.theme-paper .stat-box,
+body.theme-mint .card,body.theme-mint .section,body.theme-mint .stat-box{
+  background:rgba(255,255,255,.90);}
+body.theme-sakura h1,body.theme-sakura h2{color:#8a3f68;}
+body.theme-ocean h1,body.theme-ocean h2{color:#135a72;}
+body.theme-dawn h1,body.theme-dawn h2{color:#8a4a2a;}
+body.theme-paper h1,body.theme-paper h2{color:#4a4034;}
+body.theme-mint h1,body.theme-mint h2{color:#22604c;}
+
+/* 深色：极光 */
+body.theme-aurora{color:#eef2ff;}
+body.theme-aurora .container{background:rgba(18,20,48,.64);}
+body.theme-aurora .card,body.theme-aurora .section,body.theme-aurora .stat-box{
+  background:rgba(28,32,66,.80);border-color:rgba(255,255,255,.12);}
+body.theme-aurora h1,body.theme-aurora h2,body.theme-aurora h3,body.theme-aurora h4{color:#dce8ff;}
+body.theme-aurora .hint,body.theme-aurora .muted{color:#aeb9dc;}
+body.theme-aurora a{color:#9ec3ff;}
+body.theme-aurora table,body.theme-aurora td,body.theme-aurora th{color:#eef2ff;}
+body.theme-aurora td,body.theme-aurora th{border-color:rgba(255,255,255,.12);}
+body.theme-aurora input,body.theme-aurora select,body.theme-aurora textarea{
+  background:rgba(255,255,255,.10);color:#eef2ff;border-color:rgba(255,255,255,.22);}
+body.theme-aurora .navbar{background:rgba(20,24,54,.74);
+  border-bottom-color:rgba(255,255,255,.10);}
+body.theme-aurora .nav-links a{color:#c3cdf0;}
+body.theme-aurora .logo{color:#cfe0ff;background:rgba(255,255,255,.10);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);}
+
+/* 背景配色 */
+body.theme-sakura{background-color:#fff0f6;
+  background-image:radial-gradient(circle at 14% 18%,rgba(255,183,213,.55),transparent 42%),
+    radial-gradient(circle at 86% 12%,rgba(255,228,238,.75),transparent 46%),
+    linear-gradient(150deg,#ffe6f1 0%,#fff8ee 52%,#ffdce9 100%);}
+body.theme-ocean{background-color:#e2f5f7;
+  background-image:radial-gradient(circle at 18% 80%,rgba(86,205,220,.38),transparent 48%),
+    radial-gradient(circle at 82% 20%,rgba(120,180,255,.35),transparent 46%),
+    linear-gradient(160deg,#dff6fb 0%,#eaf4ff 48%,#c9ece9 100%);}
+body.theme-dawn{background-color:#fff1e4;
+  background-image:radial-gradient(circle at 50% 8%,rgba(255,214,150,.65),transparent 52%),
+    radial-gradient(circle at 12% 78%,rgba(226,178,255,.35),transparent 48%),
+    linear-gradient(165deg,#ffe9d2 0%,#fff4ea 45%,#e9dcff 100%);}
+body.theme-aurora{background-color:#141636;
+  background-image:radial-gradient(ellipse at 20% 0%,rgba(72,214,190,.35),transparent 55%),
+    radial-gradient(ellipse at 82% 12%,rgba(150,110,255,.40),transparent 55%),
+    linear-gradient(165deg,#0d1230 0%,#1b1b4a 48%,#102a3c 100%);}
+body.theme-paper{background-color:#f7f3ea;
+  background-image:repeating-linear-gradient(0deg,rgba(120,100,70,.035) 0 1px,transparent 1px 5px),
+    radial-gradient(circle at 20% 15%,rgba(255,252,240,.9),transparent 50%),
+    linear-gradient(160deg,#faf6ec 0%,#f2ecdd 55%,#fbf7ee 100%);}
+body.theme-mint{background-color:#e8f7ef;
+  background-image:radial-gradient(circle at 16% 22%,rgba(140,225,180,.42),transparent 46%),
+    radial-gradient(circle at 84% 78%,rgba(190,235,205,.55),transparent 48%),
+    linear-gradient(155deg,#e6f8ee 0%,#f4fbf3 48%,#d5f0e2 100%);}
+
+/* 装扮页预览色卡 */
+.theme-prev.sakura{background:linear-gradient(135deg,#ffe0ef,#fff6e9 55%,#ffd4e6);}
+.theme-prev.ocean{background:linear-gradient(135deg,#d9f4fa,#e9f2ff 55%,#c4ece7);}
+.theme-prev.dawn{background:linear-gradient(135deg,#ffdfbd,#fff2e6 50%,#e6d6ff);}
+.theme-prev.aurora{background:linear-gradient(135deg,#101633,#3b2d7a 48%,#125a63);}
+.theme-prev.paper{background:linear-gradient(135deg,#faf6ec,#efe7d6 55%,#fbf7ee);}
+.theme-prev.mint{background:linear-gradient(135deg,#dcf5e7,#f3fbf2 52%,#c9eed9);}
+/* ==================== UI_THEME_V1 主题结束 ==================== */
+
+/* =========================================================
+   🎄 圣诞限定（CHRISTMAS_THEME_V1）
+   深蓝夜空 + 雪松剪影 + 彩灯；落雪由 theme.js 用同一套雪花叠层铺。
+   文字/输入框按深色主题反色，避免白底白字、深底深字。
+   ========================================================= */
+.theme-prev.xmas{background-image:url("/static/xmas_night.svg");background-color:#0a1a2b;
+  background-size:cover;background-position:58% bottom;}
+body.theme-xmas{
+  background-color:#071322;
+  background-image:url("/static/xmas_night.svg");
+  background-size:cover;background-position:58% bottom;
+  background-repeat:no-repeat;background-attachment:fixed;
+  color:#e7f0fb;
+}
+/* 窄屏（手机竖屏）cover 会裁掉两侧，把窗口右移才能看到主树与月亮 */
+@media(max-width:700px){
+  body.theme-xmas{background-position:88% bottom;}
+}
+body.theme-xmas .card,
+body.theme-xmas .section,
+body.theme-xmas .stat-box{background:rgba(10,25,43,.82);border:1px solid rgba(126,180,230,.18);
+  border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.36);}
+body.theme-xmas .container{background:rgba(9,22,39,.74);border-radius:14px;
+  padding:16px 20px;box-shadow:0 6px 26px rgba(0,0,0,.42);}
+body.theme-xmas h1,body.theme-xmas h2{color:#ffeec2;}
+body.theme-xmas h3,body.theme-xmas h4{color:#ffe0a3;}
+body.theme-xmas .hint,body.theme-xmas .muted{color:#a9c2d9;}
+body.theme-xmas a{color:#9ecbff;}
+body.theme-xmas hr{border-color:rgba(140,185,230,.20);}
+body.theme-xmas table,body.theme-xmas td,body.theme-xmas th{color:#dce9f6;}
+body.theme-xmas td,body.theme-xmas th{border-color:rgba(140,185,230,.20);}
+body.theme-xmas input,body.theme-xmas select,body.theme-xmas textarea{
+  background:rgba(255,255,255,.09);color:#eaf3ff;border-color:rgba(140,185,230,.38);}
+body.theme-xmas input::placeholder,
+body.theme-xmas textarea::placeholder{color:#8aa6bd;}
+/* 表格：.q-table 基础样式是「白底」，深色主题下必须整块改暗，否则白底白字 */
+body.theme-xmas table,
+body.theme-xmas .q-table{background:rgba(9,22,39,.78);color:#dce9f6;}
+body.theme-xmas .q-table th,
+body.theme-xmas th{background:rgba(255,255,255,.07);color:#cfe0f2;}
+body.theme-xmas .q-table td,
+body.theme-xmas td{border-top-color:rgba(140,185,230,.16);}
+body.theme-xmas .q-table tbody tr:hover{background:rgba(255,212,121,.10);}
+body.theme-xmas .q-table tr.banned{background:rgba(255,90,90,.14);}
+body.theme-xmas .q-table tr.banned:hover{background:rgba(255,90,90,.20);}
+/* 工具栏 / 筛选条 / 批量操作条：基础样式是白底，深色主题下要一起改暗 */
+body.theme-xmas .filter-bar,
+body.theme-xmas .batch-bar,
+body.theme-xmas .toolbar,
+body.theme-xmas .ops,
+body.theme-xmas .list-head{background:rgba(255,255,255,.06);
+  border-color:rgba(140,185,230,.20);color:#e7f0fb;}
+body.theme-xmas .filter-bar input,
+body.theme-xmas .filter-bar select{background:rgba(255,255,255,.10);color:#eaf3ff;
+  border-color:rgba(140,185,230,.34);}
+/* 难度/科目色块：底色本身就是彩色，文字保持白色，别被主题文字色盖掉 */
+body.theme-xmas .tag,
+body.theme-xmas .tag.diff,
+body.theme-xmas .diff{color:#fff;}
+/* 导航栏 */
+body.theme-xmas .navbar{background:rgba(6,15,28,.92);border-bottom:1px solid rgba(120,170,215,.20);
+  box-shadow:0 2px 14px rgba(0,0,0,.42);}
+body.theme-xmas .nav-links a{color:#c7d8ea;}
+body.theme-xmas .nav-links a:not(.active):hover{color:#ffd479;background:rgba(255,212,121,.14);}
+body.theme-xmas .nav-links a.me{color:#ffd479;}
+body.theme-xmas .nav-links a.active{color:#fff!important;-webkit-text-fill-color:#fff!important;
+  background:linear-gradient(135deg,#e0524a,#b52c2c);box-shadow:inset 0 -2px 0 rgba(255,255,255,.35);}
+body.theme-xmas .logo{color:#ffeec2;}
+/* 浅底按钮在深色主题下保持可读（沿用 v168 的教训：白底必须给深色字） */
+body.theme-xmas .btn-small{background:rgba(255,255,255,.92);color:#12293f;border-color:rgba(160,200,235,.5);}
+body.theme-xmas .btn-small:hover{background:#fff;color:#0b1a2b;}
+body.theme-xmas .badge,body.theme-xmas .tag{background:rgba(255,212,121,.16);color:#ffe0a3;}
+
+
+/* ===== PAPER_TINT_V1：试卷/校本资源里的浅黄提示块，深色主题下必须整块改暗 =====
+   这些块在浅色主题是「浅黄底 + 深棕字」，深色主题若只改文字色会变成浅底浅字（对比度≈1.1）。
+   统一改成半透明暖色底 + 亮字，边框同步提亮。 */
+body.theme-xmas .note-box,
+body.theme-xmas .wb-pick,
+body.theme-xmas .rubric-box,
+body.theme-xmas .tip-box{background:rgba(255,212,121,.13);border-color:rgba(255,212,121,.38);color:#f4f9ff;}
+body.theme-xmas .note-box{border-left:4px solid #ffd479;}
+body.theme-xmas .rubric-box{border:1px solid rgba(255,212,121,.38);}
+body.theme-xmas .note-box b,
+body.theme-xmas .wb-pick b,
+body.theme-xmas .tip-box b{color:#ffe9a8;}
+body.theme-xmas .wb-pick h3,
+body.theme-xmas .note-box h3{color:#ffeec2;}
+body.theme-xmas .wb-pick .hint,
+body.theme-xmas .note-box .hint,
+body.theme-xmas .wpick-note{color:#c3d6e8;}
+body.theme-xmas .pick-warn{color:#ffd479;}
+body.theme-xmas .wb-pick select,
+body.theme-xmas .note-box select{background:rgba(12,28,48,.92);color:#eaf3ff;border-color:rgba(140,185,230,.42);}
+body.theme-xmas .wb-pick label,
+body.theme-xmas .note-box label{color:#e7f0fb;}
+/* ===== PAPER_TINT_V1 结束 ===== */
+
+/* PAPER_TINT_V1 补充：校本资源页（_res_style.html 的 .res-wrap）有意保持浅色阅读区，
+   上面的「改暗」不能作用到这里，否则白底亮字反而更糊。这里按原浅黄底 + 深棕字还原。 */
+body.theme-xmas .res-wrap .note-box,
+body.theme-xmas .res-wrap .wb-pick,
+body.theme-xmas .res-wrap .rubric-box,
+body.theme-xmas .res-wrap .tip-box{background:#fff8e1;border-color:#f0d38a;color:#5c3f00;}
+body.theme-xmas .res-wrap .note-box{border-left:4px solid #f9a825;}
+body.theme-xmas .res-wrap .wb-pick,
+body.theme-xmas .res-wrap .tip-box{background:#fff8e6;}
+body.theme-xmas .res-wrap .wb-pick b,
+body.theme-xmas .res-wrap .note-box b,
+body.theme-xmas .res-wrap .tip-box b{color:#8a5a00;}
+body.theme-xmas .res-wrap .wb-pick h3{color:#8a4b00;}
+body.theme-xmas .res-wrap .wb-pick .hint,
+body.theme-xmas .res-wrap .wpick-note{color:#6b768d;}
+body.theme-xmas .res-wrap .pick-warn{color:#8a5a00;}
+
+/* ===== RES_BTN_V1：校本资源页（.res-wrap）按钮在深色主题下必须恢复彩色底 =====
+   起因：theme-xmas 把 .btn-small 统一改成「白底 + 深字」以便深色页面使用，
+   而 _res_style.html 为了纠正蓝底按钮文字，给 .res-wrap a.btn-small 强制了白字。
+   两者叠加 → 白底白字，按钮只剩 emoji（👀/✏️/❌ 等文字全隐形）。
+   .res-wrap 本身是浅色阅读区，这里按浅色主题原本的配色还原。 */
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn-small,
+body.theme-xmas :is(.res-wrap,.pv-wrap) button{
+  background:#1a73e8!important;border:1px solid #1a73e8!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  box-shadow:0 3px 10px rgba(26,115,232,.22);}
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn:hover,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn-small:hover,
+body.theme-xmas :is(.res-wrap,.pv-wrap) button:hover{background:#1668d2!important;
+  border-color:#1668d2!important;opacity:1;}
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn.primary,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn-small.primary{background:#0f9d58!important;
+  border-color:#0f9d58!important;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;box-shadow:0 3px 10px rgba(15,157,88,.24);}
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn.primary:hover,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn-small.primary:hover{background:#0c8a4c!important;
+  border-color:#0c8a4c!important;}
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn.reject,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn-small.reject{background:#e53935!important;
+  border-color:#e53935!important;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;}
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn.warn,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .btn-small.warn{background:#f9a825!important;
+  border-color:#f9a825!important;color:#5c3f00!important;
+  -webkit-text-fill-color:#5c3f00!important;}
+/* 徽标/标签类不参与上面的按钮规则，保持浅色阅读区原样 */
+body.theme-xmas :is(.res-wrap,.pv-wrap) .badge,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .tag,
+body.theme-xmas :is(.res-wrap,.pv-wrap) .res-tag{mix-blend-mode:normal;}
+/* ===== RES_BTN_V1 结束 ===== */
+
+/* ===== LIGHT_AREA_V1：预览页 / 错题本是「阅读型」页面 =====
+   这些页面内部大量写死 background:#fff（代码框、书页、Office 表格、PPT 幻灯片），
+   而深色主题把正文统一改成浅色字 → 白底白字（实测 1.07~1.84:1）。
+   这里把它们整块当成「浅色阅读区」，与 .res-wrap 保持同一套口径：
+   浅底 + 深字 + 白色输入框，按钮配色由上方 RES_BTN_V1 统一接管。 */
+body.theme-xmas .pv-wrap,
+body.theme-xmas .wb-wrap{background:#f5f7fc!important;color:#2b3245!important;
+  border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.30);}
+body.theme-xmas .pv-wrap{padding:14px 16px;}
+body.theme-xmas .wb-wrap{padding:14px 12px 28px;}
+
+body.theme-xmas .pv-wrap h1,body.theme-xmas .pv-wrap h2,
+body.theme-xmas .pv-wrap h3,body.theme-xmas .pv-wrap h4,
+body.theme-xmas .wb-wrap h1,body.theme-xmas .wb-wrap h2,
+body.theme-xmas .wb-wrap h3,body.theme-xmas .wb-wrap h4{color:#1a4fa0!important;}
+
+body.theme-xmas .pv-wrap .hint,body.theme-xmas .pv-wrap .muted,
+body.theme-xmas .pv-wrap .pv-hint,body.theme-xmas .pv-wrap .pv-loading,
+body.theme-xmas .pv-wrap .pv-tip,body.theme-xmas .pv-wrap .pt-cnt,
+body.theme-xmas .pv-wrap .pt-num,body.theme-xmas .pv-wrap .pt-note,
+body.theme-xmas .pv-wrap .of-empty,body.theme-xmas .pv-wrap .pt-pic,
+body.theme-xmas .wb-wrap .hint,body.theme-xmas .wb-wrap .muted,
+body.theme-xmas .wb-wrap .empty{color:#5b6478!important;}
+body.theme-xmas .pv-wrap .pv-text{color:#1f2937!important;}
+
+/* 注意：必须排除 .wb-btn —— 错题本自己的按钮是「蓝底白字」，误伤会变成蓝字压蓝底 */
+body.theme-xmas .pv-wrap a:not(.btn):not(.btn-small),
+body.theme-xmas .wb-wrap a:not(.btn):not(.btn-small):not(.wb-btn){color:#1a73e8!important;}
+
+/* 预览页里的 .card（如 C++ 运行面板）在浅色阅读区里也保持浅色 */
+body.theme-xmas .pv-wrap .card,
+body.theme-xmas .pv-wrap .section{background:#fff!important;
+  border:1px solid #e2e8f2!important;color:#2b3245!important;
+  box-shadow:0 2px 8px rgba(20,40,80,.06);}
+body.theme-xmas .pv-wrap .filter-bar{background:#f7f9fd!important;
+  border:1px solid #e2e8f2!important;}
+
+/* Office 表格 / PPT 表格：表头在深色主题会被改成浅色字 */
+body.theme-xmas .pv-wrap table,body.theme-xmas .pv-wrap td,
+body.theme-xmas .pv-wrap th{color:#2b3245!important;border-color:#d6d9e0!important;}
+body.theme-xmas .pv-wrap th{background:#f3f4f6!important;}
+
+/* 输入框：阅读区一律白底深字，占位符用中性灰 */
+body.theme-xmas .pv-wrap input,body.theme-xmas .pv-wrap select,
+body.theme-xmas .pv-wrap textarea,
+body.theme-xmas .wb-wrap input,body.theme-xmas .wb-wrap select,
+body.theme-xmas .wb-wrap textarea{background:#fff!important;color:#2b3245!important;
+  border-color:#ccd6e5!important;}
+body.theme-xmas .pv-wrap input::placeholder,
+body.theme-xmas .pv-wrap textarea::placeholder,
+body.theme-xmas .wb-wrap input::placeholder,
+body.theme-xmas .wb-wrap textarea::placeholder{color:#9aa5b8!important;}
+
+/* ===== DARK_CARD_V1：题库单题卡 / 编程提交卡 在深色主题下整卡改暗 ===== */
+body.theme-xmas .question{background:rgba(10,25,43,.86)!important;
+  border:1px solid rgba(126,180,230,.18)!important;color:#e7f0fb!important;
+  box-shadow:0 6px 20px rgba(0,0,0,.28);}
+body.theme-xmas .question label:hover{background:rgba(255,255,255,.06);}
+body.theme-xmas .question .code-panel{background:rgba(124,92,255,.13)!important;
+  border-color:rgba(124,92,255,.45)!important;color:#e7f0fb!important;}
+body.theme-xmas #judgeStatus{background:rgba(255,255,255,.08)!important;color:#e7f0fb!important;}
+body.theme-xmas .meta-info{color:#a9c2d9!important;}
+
+body.theme-xmas .ms-card{background:rgba(10,25,43,.86)!important;
+  border-color:rgba(126,180,230,.18)!important;color:#e7f0fb!important;}
+body.theme-xmas .ms-card b{color:#ffeec2;}
+body.theme-xmas .ms-pt{background:rgba(255,255,255,.08)!important;color:#dce9f6!important;}
+body.theme-xmas .ms-hint{color:#a9c2d9!important;}
+body.theme-xmas .ms-retry-btn{background:rgba(158,203,255,.12)!important;
+  color:#9ecbff!important;border-color:rgba(158,203,255,.55)!important;}
+body.theme-xmas .ms-code{background:#06111f!important;
+  border:1px solid rgba(126,180,230,.20);}
+/* ===== LIGHT_AREA_V1 / DARK_CARD_V1 结束 ===== */
+
+/* ===== LINK_BTN_V1：深色主题的 a 颜色会盖掉「蓝底按钮」的白字 =====
+   body.theme-xmas a{color:#9ecbff} 特异性 (0,1,2)，比 style.css 的
+   .btn{color:white}(0,1,0) 高，导致 a.btn 变成「蓝底浅蓝字」（实测 2.08~2.67:1）。
+   .btn-small 不用管：它已经有 .btn-small 的白底深字规则压住。 */
+body.theme-xmas a.btn,
+body.theme-xmas a.btn.primary,
+body.theme-xmas a.btn.reject{color:#fff!important;-webkit-text-fill-color:#fff!important;}
+body.theme-xmas a.btn.warn{color:#5c3f00!important;-webkit-text-fill-color:#5c3f00!important;}
+
+/* ===== MORE_CARD_V1：更多功能页的白色卡片，深色主题下改暗 ===== */
+body.theme-xmas .more-card{background:rgba(255,255,255,.06)!important;
+  border-color:rgba(126,180,230,.20)!important;color:#e7f0fb!important;}
+body.theme-xmas .more-card:hover{background:rgba(255,255,255,.10)!important;
+  border-color:rgba(126,180,230,.45)!important;}
+body.theme-xmas .more-txt b{color:#ffeec2!important;}
+body.theme-xmas .more-txt span{color:#a9c2d9!important;}
+body.theme-xmas .more-hero h1{color:#ffeec2!important;}
+body.theme-xmas .more-hero p{color:#a9c2d9!important;}
+
+/* ===== INBOX_LIGHT_V1：消息页整块是浅色聊天面板 =====
+   .ib-card 用 var(--card-bg,#fff) 拿白底、.ib-item 用 color:inherit，
+   深色主题下就成了「白底 + 浅色字」，还叠加主题的 a 颜色变成浅蓝字。 */
+body.theme-xmas .ib-wrap{background:#f5f7fc!important;color:#2b3245!important;
+  border-radius:14px;padding:14px!important;box-shadow:0 8px 26px rgba(0,0,0,.30);}
+body.theme-xmas .ib-card{background:#fff!important;border-color:#e2e8f2!important;
+  color:#2b3245!important;box-shadow:0 2px 10px rgba(20,40,80,.06);}
+body.theme-xmas .ib-head h2,body.theme-xmas .ib-chat-head{color:#1a4fa0!important;}
+body.theme-xmas .ib-item{color:#2b3245!important;}
+body.theme-xmas .ib-item:hover{background:#f6f9ff!important;}
+body.theme-xmas .ib-item.on{background:#eaf1ff!important;}
+body.theme-xmas .ib-wrap a:not(.ib-item):not(.btn):not(.btn-small){color:#2f6fe0!important;}
+body.theme-xmas .ib-bub{color:#1f2937!important;background:#fff!important;
+  border-color:#e6e8eb!important;}
+body.theme-xmas .ib-row.mine .ib-bub{background:#dbeafe!important;border-color:#bfdbfe!important;}
+body.theme-xmas .ib-sys .ib-bub{background:#fffbea!important;border-color:#fde68a!important;}
+body.theme-xmas .ib-wrap input,body.theme-xmas .ib-wrap textarea{
+  background:#fff!important;color:#2b3245!important;border-color:#d6dde8!important;}
+body.theme-xmas .ib-wrap input::placeholder,body.theme-xmas .ib-wrap textarea::placeholder{color:#9aa5b8!important;}
+body.theme-xmas .ib-name,body.theme-xmas .ib-last,body.theme-xmas .ib-at,
+body.theme-xmas .ib-tmeta,body.theme-xmas .ib-tip,body.theme-xmas .ib-empty{color:#6b768d!important;}
+
+/* ===== THEME_CARD_V1：装扮页的主题卡片（白卡 + 浅字，实测 1.28:1） ===== */
+body.theme-xmas .theme-card{background:rgba(255,255,255,.06)!important;
+  border-color:rgba(126,180,230,.20)!important;color:#e7f0fb!important;}
+body.theme-xmas .theme-card.locked{background:rgba(255,255,255,.03)!important;opacity:.75;}
+body.theme-xmas .theme-card h4{color:#ffeec2!important;}
+body.theme-xmas .theme-card .hint{color:#a9c2d9!important;}
+body.theme-xmas .theme-card .how{color:#a9c2d9!important;}
+
+/* ===== GLOBAL_LIGHT_BITS_V1：style.css 里几个「浅底/深字」的通用类 =====
+   .me-row 是排行榜里自己那一行（浅蓝底，没写文字色 → 继承浅色字，1.14:1）
+   .bd-item 是分数明细（写死 #444，深色底上 1.87:1） */
+body.theme-xmas .me-row{background:rgba(255,212,121,.16)!important;}
+body.theme-xmas .me-row td{color:#fff!important;}
+body.theme-xmas .bd-item{color:#c3d6e8!important;}
+
+/* ===== GRADIENT_BLOCK_V1：浅色渐变块 + 浅色字 =====
+   这些块把背景写死成浅色渐变（logo 徽标、装扮页 hero、更多页 hero、更新公告头），
+   深色主题把文字改成浅色后就成了「浅底浅字」。逐块按设计意图还原文字色。 */
+body.theme-xmas .logo{background:rgba(255,255,255,.94)!important;color:#1b3f8f!important;}
+body.nav-vertical.theme-xmas .logo{background:rgba(255,255,255,.94)!important;}
+
+/* 装扮页顶部 hero：浅蓝渐变，按浅色主题原样保留深字 */
+body.theme-xmas .hero h1{color:#1b4a72!important;}
+body.theme-xmas .hero p{color:#4a6d88!important;}
+body.theme-xmas .hero .hint{color:#5d7d96!important;}
+body.theme-xmas .hero .egg-box{color:#2f536e!important;}
+body.theme-xmas .hero .coin-bar{background:rgba(255,236,180,.92)!important;
+  border-color:#d9a441!important;}
+body.theme-xmas .hero .coin-bar span{color:#8a5a00!important;}
+body.theme-xmas .hero .coin-bar .coin-num{color:#b45309!important;}
+body.theme-xmas .hero .wx-btn{background:rgba(255,255,255,.9)!important;
+  color:#6b5b45!important;border-color:#ddd6c6!important;}
+body.theme-xmas .hero .wx-btn.on{background:rgba(255,217,138,.95)!important;
+  color:#6b4a12!important;border-color:#d9a441!important;}
+
+/* 更多功能页 hero：整块改暗，文字已是浅色 */
+body.theme-xmas .more-hero{background:rgba(10,25,43,.86)!important;
+  border:1px solid rgba(126,180,230,.18)!important;}
+
+/* 更新公告弹窗：白盒 + 浅字 = 看不见，整盒改暗 */
+body.theme-xmas .ann-box{background:#0b1a2b!important;color:#e7f0fb!important;
+  border:1px solid rgba(126,180,230,.22)!important;box-shadow:0 16px 48px rgba(0,0,0,.55)!important;}
+body.theme-xmas .ann-head{background:rgba(255,255,255,.07)!important;
+  border-bottom-color:rgba(126,180,230,.22)!important;color:#ffeec2!important;}
+body.theme-xmas .ann-head b{color:#ffeec2!important;}

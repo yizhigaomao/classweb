@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✍️ {{ p.title }} - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style>
+.res-opt{display:inline-block;margin:3px 14px 3px 0;font-size:14px}
+.res-q .opt label{display:block;font-size:14px;margin:5px 0;line-height:1.6}
+.pickbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.pick-q-label{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#1a4fa0;cursor:pointer}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+{% from '_subq_macros.html' import subq_block %}
+{% if edit_notices %}
+<div class="card section wb-pick">
+  {% for n in edit_notices %}<p class="pick-warn" style="margin:4px 0">⚠️ {{ n }}</p>{% endfor %}
+</div>
+{% endif %}
+<div class="container res-wrap">
+
+<div class="header"><h1>✍️ {{ p.title }}</h1><a class="btn-small" href="/res/paper/{{ p.id }}">← 预览</a></div>
+<p class="hint"><span class="res-code">{{ p.code }}</span> {{ p.subject }} · {{ p.grade }} ｜
+  选择题 / 填空题 / 解答题自动判分；<b>主观题答题时不需要判</b>，交卷后统一显示解析、再逐题自判给分，全部判完才出总分。作答会自动保存草稿。<b>交卷后不会自动塞进错题本</b>，结果页会先问你要不要加入、加入哪一本。</p>
+<p class="hint" id="draftTip" style="min-height:18px">{% if saved_any %}📝 已恢复上次保存的草稿，可继续作答。{% endif %}</p>
+
+<form method="POST" id="takeForm" onsubmit="return beforeSubmit()">
+<input type="hidden" name="pick_mode" value="1">
+{% if qs %}
+<div class="card section pickbar">
+  <b>📌 选题做题</b>
+  <span class="hint" id="pickStat"></span>
+  <button class="btn-small" type="button" onclick="pickAll(true)">全选（做全卷）</button>
+  <button class="btn-small" type="button" onclick="pickAll(false)">全不选</button>
+  <button class="btn-small" type="button" onclick="pickInvert()">反选</button>
+  <span class="hint">默认全选；取消勾选即可只做其中几题，交卷只判所选题、只按所选题计分。</span>
+</div>
+{% endif %}
+{% for q in qs %}
+<div class="res-q" data-qid="{{ q.id }}" data-score="{{ q.score }}">
+  <div class="res-row" style="justify-content:space-between;margin:0 0 6px">
+    <label class="pick-q-label"><input type="checkbox" class="pick-q" name="pick_q" value="{{ q.id }}" checked onchange="updPick()"> 做这一题</label>
+    <span class="hint">本题 {{ q.score }} 分</span>
+  </div>
+  <div class="stem">{{ loop.index }}. <span class="res-tag">{{ q.qtype_name }}</span>
+    {{ q.title }} <span class="hint">({{ q.score }} 分)</span></div>
+  <div class="res-stem-text">{{ q.content }}</div>
+  {% for im in pb_images(q) %}<img class="res-img" src="{{ im.url }}">{% endfor %}
+
+  {% set _sv = saved.get(q.id|string, '') %}
+  {% if parts_of(q) %}
+    {# SUBQ_OPT_V1：多小问题逐问作答，提交时由 subq.js 合并成 || 串；RES_DRAFT_V1 回填草稿 #}
+    {{ subq_block(q, 'q_' ~ q.id, _sv) }}
+  {% elif q.qtype == 'choice' %}
+    {% set _chosen = _sv if q.is_multi else (_sv|upper|replace(' ','') if _sv else '') %}
+    {% for o in q.opts %}<label class="opt">
+      <input type="{% if q.is_multi %}checkbox{% else %}radio{% endif %}" name="q_{{ q.id }}" value="{{ o[0] }}"{% if o[0] in _chosen %} checked{% endif %}> {{ o[0] }}. {{ o[1] }}</label>{% endfor %}
+    {% if q.is_multi %}<p class="hint">（多选题，可勾选多个）</p>{% endif %}
+  {% elif q.qtype == 'subjective' %}
+    <textarea name="q_{{ q.id }}" rows="4" style="width:100%" placeholder="写下你的解答（交卷后对照解析自判给分）">{{ _sv }}</textarea>
+    <p class="hint" style="font-size:12px;color:#8a6d00">✍️ 主观题：现在只管作答，交卷后再看解析给自己打分。</p>
+  {% elif q.qtype == 'special' %}
+    <textarea name="q_{{ q.id }}" rows="3" style="width:100%" placeholder="写出解答，命中关键串即判对">{{ _sv }}</textarea>
+  {% else %}
+    <input name="q_{{ q.id }}" placeholder="填写答案" style="width:100%" value="{{ _sv }}">
+  {% endif %}
+</div>
+{% else %}<div class="card section"><p class="empty">这份试卷还没有题目</p></div>{% endfor %}
+<div class="res-row"><button class="btn-small primary" type="submit">📤 交卷并判分（仅所选题）</button>
+{% if qs %}<button class="btn-small" type="button" onclick="doAll()">🎯 做全卷并交卷</button>{% endif %}
+<button class="btn-small" type="button" onclick="saveDraft(false)">💾 保存草稿</button>
+<a class="btn-small" href="/res/paper/{{ p.id }}">取消</a></div>
+</form>
+</div>
+<script>
+/* RES_PICK_V1：选题做题。默认全选；未勾选的题在提交前禁用，后端也会按 pick_q 再过滤一次 */
+function pickBoxes(){return Array.prototype.slice.call(document.querySelectorAll('.pick-q'));}
+function updPick(){
+  var b=pickBoxes(),n=0,s=0;
+  b.forEach(function(x){if(x.checked){n++;var c=x.closest('.res-q');
+    s+=Number(c?c.getAttribute('data-score'):0)||0;}});
+  var el=document.getElementById('pickStat');
+  if(el)el.textContent='已选 '+n+' / '+b.length+' 题 · 共 '+s+' 分';
+}
+function pickAll(v){pickBoxes().forEach(function(x){x.checked=v;});updPick();}
+function pickInvert(){pickBoxes().forEach(function(x){x.checked=!x.checked;});updPick();}
+function beforeSubmit(){
+  var b=pickBoxes(),n=0;
+  b.forEach(function(x){if(x.checked)n++;});
+  if(!n){alert('请至少勾选一道题；点「全选」就是做全卷。');return false;}
+  b.forEach(function(x){
+    if(x.checked)return;
+    var c=x.closest('.res-q');if(!c)return;
+    Array.prototype.forEach.call(c.querySelectorAll('input,textarea,select'),function(el){
+      if(el!==x)el.disabled=true;});
+  });
+  return true;
+}
+function doAll(){pickAll(true);var f=document.getElementById('takeForm');
+  if(f.requestSubmit)f.requestSubmit();else f.submit();}
+updPick();
+
+/* RES_DRAFT_V1：作答草稿自动保存（参照 paper_take.html，小问字段自行拼成 || 串） */
+(function(){
+  var form=document.getElementById('takeForm'), tip=document.getElementById('draftTip');
+  var DRAFT_URL='/res/paper/{{ p.id }}/draft', submitted=false, timer=null;
+  form.addEventListener('submit',function(){submitted=true;});
+  function collect(){
+    // RES_DRAFT_FIX_V130：先把所有题初始化为空串。
+    // 否则用户「取消全选」时 radio/checkbox 不产生任何字段，后端只更新收到的字段，
+    // 旧草稿（如 BD）会残留，下次恢复又被勾上。显式提交空串才能真正清空。
+    var d={};
+    {# 只初始化无小问的题；多小问由 pN 字段拼接，初始化空串会覆盖它 #}
+    {% for q in qs %}{% if not parts_of(q) %}d['q_{{ q.id }}']='';{% endif %}{% endfor %}
+    form.querySelectorAll('input,textarea').forEach(function(el){
+      var n=el.name; if(!n) return;
+      if(n.indexOf('pick_')===0) return;                 // 选题勾选状态不存草稿
+      if(el.className && String(el.className).indexOf('subq-merged')>=0) return; // 小问合并字段由 pN 拼出
+      // RES_DRAFT_FIX_V130：radio/checkbox 只收「已勾选」的值。
+      // 原来无论 checked 与否都 d[n]=el.value，radio 组被最后一个选项(D)覆盖，
+      // 导致草稿永远存成 D、恢复后全勾 D；多选题 checkbox 则整个被跳过。
+      if(el.type==='radio'){
+        if(el.checked) d[n]=el.value;
+        return;
+      }
+      if(el.type==='checkbox'){
+        if(el.checked) d[n]=(d[n]||'')+el.value;         // 多选：按 DOM 顺序拼成 BD
+        return;
+      }
+      d[n]=el.value;
+    });
+    return d;
+  }
+  window.saveDraft=function(quiet){
+    if(submitted) return;
+    var data=collect(), payload={};
+    Object.keys(data).forEach(function(k){
+      var m=k.match(/^q_(\d+)$/);
+      if(m){payload[m[1]]=data[k];return;}
+      var m2=k.match(/^q_(\d+)_p(\d+)$/);
+      if(m2){(payload[m2[1]]=payload[m2[1]]||{})[m2[2]]=data[k];}
+    });
+    Object.keys(payload).forEach(function(id){
+      var v=payload[id];
+      if(v && typeof v==='object'){
+        var ks=Object.keys(v).sort(function(a,b){return a-b;});
+        payload[id]=ks.map(function(x){return v[x];}).join('||');
+      }
+    });
+    payload.__ts=Date.now();
+    fetch(DRAFT_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)}).then(function(r){return r.json();}).then(function(j){
+        if(j&&j.ok){tip.textContent='✅ 草稿已保存 '+new Date().toLocaleTimeString();
+          if(!quiet)alert('草稿已保存');}
+        else if(!quiet)alert((j&&j.msg)||'草稿保存失败');
+      }).catch(function(){if(!quiet)alert('草稿保存失败，请检查网络');});
+  };
+  form.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(function(){saveDraft(true);},1200);});
+  form.addEventListener('change',function(){clearTimeout(timer);timer=setTimeout(function(){saveDraft(true);},400);});
+  setInterval(function(){saveDraft(true);},20000);
+  window.addEventListener('pagehide',function(){if(!submitted)saveDraft(true);});
+})();
+</script>
+{% include '_mathjax.html' %}<script src="/static/subq.js"></script><script src="/static/theme.js"></script></body></html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>➕ 新建未收录错题 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.wn-wrap{max-width:980px;margin:0 auto;padding:14px 12px 40px}
+.wn-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e2e8f2;
+  border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 10px rgba(20,40,80,.06)}
+.wn-bar h1{font-size:21px;margin:0;color:#1a4fa0}
+.wn-bar .grow{flex:1;min-width:100px}
+.wn-bar select,.wn-bar a{font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid #ccd6e5;
+  background:#fff;color:#2b3245;text-decoration:none;white-space:nowrap;cursor:pointer}
+.wn-card{background:#fff;border:1px solid #e2e8f2;border-radius:12px;padding:16px 18px;margin:12px 0;
+  box-shadow:0 2px 10px rgba(20,40,80,.06)}
+.wn-card h2{font-size:16px;color:#1a4fa0;margin:0 0 10px}
+.wn-card label{display:inline-block;font-size:13px;color:#33405a;margin:6px 12px 6px 0}
+.wn-card input[type=text],.wn-card textarea{width:100%;box-sizing:border-box;background:#fff!important;
+  color:#2b3245!important;border:1px solid #ccd6e5;border-radius:8px;padding:9px 10px;
+  font-size:13px;line-height:1.7;font-family:inherit;outline:0}
+.wn-card textarea{min-height:150px;resize:vertical}
+.wn-card input[type=text]{width:220px}
+.wn-card input:focus,.wn-card textarea:focus{border-color:#1a73e8;outline:2px solid rgba(26,115,232,.15)}
+.wn-card button,.wn-btn{font-size:13px;padding:8px 14px;border-radius:8px;border:1px solid #ccd6e5;
+  background:#fff;color:#2b3245;cursor:pointer;text-decoration:none;display:inline-block}
+.wn-primary{background:#1a73e8!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#1a73e8!important}
+.wn-danger{color:#c0392b!important}
+.wn-card pre{background:#f7f9fd;border:1px solid #e2e8f2;border-radius:8px;padding:12px;
+  font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:340px;color:#33405a}
+.wn-item{border:1px solid #e2e8f2;border-radius:10px;padding:12px 14px;margin:10px 0;background:#fcfdff}
+.wn-item h3{font-size:14px;margin:0 0 5px;color:#2b3245}
+.wn-item .q{font-size:12.5px;color:#4a556b;white-space:pre-wrap;word-break:break-word;max-height:100px;overflow:auto;margin:4px 0}
+.wn-item img{max-width:100%;max-height:150px;border:1px solid #e2e8f2;border-radius:6px;display:block;margin:6px 0}
+.wn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.wn-row form{margin:0;display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wn-row input[type=file]{font-size:12px;max-width:210px}
+.wn-item details{margin:8px 0}
+.wn-item details summary{cursor:pointer;font-size:13px;color:#1a4fa0}
+.wn-edit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.wn-edit label{display:block;margin:0;font-size:12px}
+.wn-edit input,.wn-edit textarea{width:100%;box-sizing:border-box;background:#fff;color:#2b3245;
+  border:1px solid #ccd6e5;border-radius:7px;padding:6px 8px;font-family:inherit;font-size:12.5px}
+.wn-edit .full{grid-column:1 / -1}
+.wn-edit textarea{min-height:70px}
+@media(max-width:700px){.wn-edit{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="wn-wrap">
+
+<div class="wn-bar">
+  <h1>➕ 新建未收录错题</h1>
+  <select onchange="location.href='/wrong/new?book='+this.value">
+    {% for b in books %}<option value="{{ b.id }}" {% if b.id==book.id %}selected{% endif %}>{{ b.name }}{% if b.is_default %}（默认）{% endif %}</option>{% endfor %}
+  </select>
+  <span class="hint" style="font-size:12.5px">录入到这本 ｜ 题目自动带入，正解留给自己写</span>
+  <span class="grow"></span>
+  <a href="/wrong_book?book={{ book.id }}">📕 纸质错题本</a>
+  <a href="/wrong/list?book={{ book.id }}">📋 列表视图</a>
+</div>
+
+{% with m = get_flashed_messages() %}{% if m %}<div class="wn-card" style="border-left:4px solid #0f9d58;background:#f0fbf4">{{ m[0] }}</div>{% endif %}{% endwith %}
+
+<div class="wn-card">
+  <h2>📥 批量文本导入（可一次粘多道题）</h2>
+  <form method="POST" action="/wrong/new">
+    <input type="hidden" name="book_id" value="{{ book.id }}">
+    <label>科目（可留空）<br><input type="text" name="subject" placeholder="如 语文"></label>
+    <label>来源（可留空）<br><input type="text" name="source" placeholder="如 9月前测"></label>
+    <div style="margin:8px 0">
+      <textarea name="text" placeholder="粘贴题目文本；每道题之间用 ==== 分隔。也可以直接复制下方模板改。"></textarea>
+    </div>
+    <button type="submit" class="wn-primary">＋ 导入到「{{ book.name }}」</button>
+    <span class="hint" style="font-size:12px;margin-left:8px">最多 200 道 / 次</span>
+  </form>
+  <details style="margin-top:10px">
+    <summary style="cursor:pointer;color:#1a4fa0;font-size:13px">📖 完整导入格式说明（点开查看）</summary>
+    <pre>{{ unify_help }}</pre>
+    <div style="background:#fff8e6;border:1px solid #f0d38a;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.8;color:#7a5200">
+      <b>⚠️ 本页（未收录错题导入）用的是【自己的格式】，跟上面的「标准统一格式」完全不同：</b><br>
+      1. 每行写一个字段，形如 <code>题干: 内容</code>、<code>我的错答: 内容</code>；每道题之间用单独一行 <code>====</code> 分隔。<b>不要</b>用 <code>类型::题名::题干::答案::分值</code> 那种双冒号写法。<br>
+      2. 支持字段：科目 / 来源 / 标题 / 题型 / 题干 / A. B. C. D. / 我的错答 / 参考答案 / 解析。<br>
+      3. <b>多小问</b>：在「题干」里写 [1][2][3]，「我的错答」和「参考答案」各用 <code>||</code> 按顺序写每一问（与统一格式一致）；导入后可在错题卡上逐问查看、按小问重练。<br>
+      4. 「参考答案 / 解析」只用于以后重练判分，<b>不会</b>自动填进纸质本右下角的正解区——正解要自己写。<br>
+      5. 上方统一格式里的 <code>::%科目</code> <code>::^难度</code> <code>::#解析</code> 等行尾标记在本页<b>不生效</b>，请用本页的字段行写法。
+    </div>
+  </details>
+  <p class="hint" style="font-size:12.5px;margin:8px 0 0">
+    ✅ 题干、选项、我的错答会自动填进纸质错题本右上区；<b>「参考答案 / 解析」只用于以后重练判分，默认不显示，也不会自动填进右下角的正解区</b>。
+    想看官方答案，在纸质页点「👁 参考答案」。导入完在下面逐题配图即可。
+  </p>
+</div>
+
+<form id="wnDel" method="POST" action="/wrong/delete_batch" onsubmit="return wnDelCheck()">
+  <input type="hidden" name="book" value="{{ book.id }}">
+</form>
+<div class="wn-card">
+  <h2>🖼 最近录入的未收录错题（{{ manual|length }}）
+    {% if manual %}<label style="font-size:12px;font-weight:400;cursor:pointer;margin-left:8px"><input type="checkbox" onclick="wnSelAll(this)"> 全选本页</label>
+    <button type="submit" form="wnDel" class="wn-danger wn-btn" style="margin-left:8px">🗑 批量删除选中</button>{% endif %}
+  </h2>
+  {% for w in manual %}
+  <div class="wn-item" id="w{{ w.id }}">
+    <h3><input type="checkbox" form="wnDel" name="wids" value="{{ w.id }}" title="选中以删除" style="vertical-align:middle;margin-right:6px">#{{ w.id }} · {{ w.title or '（无标题）' }}
+      <span class="hint" style="font-size:11.5px;font-weight:400">{{ qtypes.get(w.qtype,'题目') }} ｜ {{ w.source }} ｜ {{ (w.added_at or '')[:10] }}</span>
+    </h3>
+    <div class="q">{{ w.content or '' }}</div>
+    {% if w.option_a or w.option_b or w.option_c or w.option_d %}
+    <div class="q">A. {{ w.option_a or '—' }}　B. {{ w.option_b or '—' }}　C. {{ w.option_c or '—' }}　D. {{ w.option_d or '—' }}</div>
+    {% endif %}
+    {% if w.user_answer %}<div class="q">❌ 我的错答：{{ w.user_answer }}</div>{% endif %}
+    {% for im in pb_images(w) %}<img src="{{ im.url }}" alt="题目配图">{% endfor %}
+
+    <div class="wn-row">
+      <form method="POST" action="/wrong/{{ w.id }}/image" enctype="multipart/form-data">
+        <input type="file" name="image" accept="image/*" required>
+        <button type="submit" class="wn-primary">⬆️ {% if w.image %}更换{% endif %}配图</button>
+      </form>
+      {% if w.image %}
+      <form method="POST" action="/wrong/{{ w.id }}/image/remove"><button type="submit">移除配图</button></form>
+      {% endif %}
+      <form method="POST" action="/wrong/{{ w.id }}/delete" onsubmit="return confirm('删除这道未收录错题？')">
+        <button type="submit" class="wn-danger">🗑 删除</button>
+      </form>
+      <a class="wn-btn" href="/wrong_book?book={{ book.id }}">去纸质本写正解 →</a>
+    </div>
+
+    <details>
+      <summary>✏️ 改题目 / 错答 / 参考答案</summary>
+      <form method="POST" action="/wrong/{{ w.id }}/stem">
+        <div class="wn-edit">
+          <label>标题<input type="text" name="title" value="{{ w.title or '' }}"></label>
+          <label>我的错答<input type="text" name="user_answer" value="{{ w.user_answer or '' }}"></label>
+          <label class="full">题干<textarea name="content">{{ w.content or '' }}</textarea></label>
+          <label>参考答案（仅判分用，不自动显示）<input type="text" name="answer" value="{{ w.answer or '' }}"></label>
+          <label>解析<input type="text" name="explanation" value="{{ w.explanation or '' }}"></label>
+        </div>
+        <button type="submit" class="wn-primary">💾 保存题目</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  <p class="hint">还没有录入过未收录错题。把上面文本粘进去导入，就能逐题配图了。</p>
+  {% endfor %}
+</div>
+
+</div>
+<script>
+function wnSelAll(c){
+  var b=document.querySelectorAll('input[name="wids"][form="wnDel"]'),i;
+  for(i=0;i<b.length;i++)b[i].checked=c.checked;
+}
+function wnCollect(fid){
+  var f=document.getElementById(fid),b=document.querySelectorAll('input[name="wids"]'),i,h,old,n=0;
+  if(!f)return 0;
+  old=f.querySelectorAll('input[name="wids"]');
+  for(i=0;i<old.length;i++)f.removeChild(old[i]);
+  for(i=0;i<b.length;i++){
+    if(b[i].checked){h=document.createElement('input');h.type='hidden';h.name='wids';h.value=b[i].value;f.appendChild(h);n++;}
+  }
+  return n;
+}
+function wnDelCheck(){
+  var n=wnCollect('wnDel');
+  if(!n){alert('请先勾选要删除的错题');return false;}
+  return confirm('确定删除选中的 '+n+' 道未收录错题？删除后不可恢复。');
+}
+</script>
+<script src="/static/theme.js"></script>
+{% include '_mathjax.html' %}
+</body></html>

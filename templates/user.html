@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ u.name or u.student_id }} 的个人主页</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container profile-page">
+    <div class="p-left">
+        <div class="card user-card">
+            <div class="avatar">{{ (u.name or u.student_id)[0] }}</div>
+            <h2 class="uname">{{ u.name or u.student_id }}</h2>
+            <p class="uid mono">#U{{ '%04d'|format(u.id) }} · {{ u.student_id }}</p>
+            <div class="tags">
+                {% if u.student_id=='admin' %}<span class="tag admin">管理员</span>{% endif %}
+                {% if u.banned %}<span class="tag banned">已封禁</span>{% else %}<span class="tag normal">正常</span>{% endif %}
+            </div>
+            {% if is_me %}<a href="/profile" class="btn-small block">⚙️ 账号设置</a>{% endif %}
+            {% if not is_me and not current_user.is_guest and (u.user_type or 'normal') != 'guest' %}
+            <a href="/messages/{{ u.id }}" class="btn-small block">✉️ 发私信</a>
+            {% endif %}
+        </div>
+
+        <div class="card stat-card rating-card">
+            <h3>🏆 综合估值</h3>
+            <div class="rating-big">{{ rating }}</div>
+            <div class="rating-split">
+                <span>刷题 <b>+{{ rating_practice }}</b></span>
+                <span>比赛 <b>+{{ rating_contest }}</b></span>
+                <span>刷卷 <b>+{{ rating_paper }}</b></span>
+                <span>贡献 <b>+{{ rating_contrib }}</b></span>
+            </div>
+            <div class="stat-line"><span>基础分</span><b>{{ base_rating }}</b></div>
+            <div class="stat-line"><span>参赛场次</span><b>{{ rating_ct_cnt }}</b></div>
+            <div class="stat-line"><span>刷题原始</span><b>{{ rating_practice_raw }}</b> <span class="hint">÷{{ practice_divisor|int }}</span></div>
+            <div class="stat-line"><span>比赛原始</span><b>{{ rating_contest_raw }}</b></div>
+            <div class="stat-line"><span>刷卷套数</span><b>{{ rating_paper_cnt }}</b></div>
+            <div class="stat-line"><span>贡献原始</span><b>{{ rating_contrib_raw }}</b></div>
+            {% if penalty %}
+            <div class="stat-line"><span>违规扣分</span><b class="penalty-val">−{{ penalty }}</b></div>
+            {% endif %}
+            <div class="stat-line"><span>衰减后</span><b class="cb-decayed">{{ rating_contrib }}</b></div>
+            <a href="/rating_help" class="btn-small block">❓ 估值怎么算</a>
+        </div>
+
+        <div class="card stat-card">
+            <h3>刷题统计</h3>
+            <div class="stat-line"><span>通过题目</span><b class="ac">{{ ac_cnt }}</b></div>
+            <div class="stat-line"><span>总提交</span><b>{{ total_sub }}</b></div>
+            <div class="stat-line"><span>正确率</span><b>{{ acc }}%</b></div>
+            <div class="stat-line"><span>贡献题目</span><b>{{ up_cnt }}</b></div>
+        </div>
+
+        <div class="card stat-card">
+            <h3>近 30 天</h3>
+            <div class="stat-line"><span>提交次数</span><b>{{ month_sub }}</b></div>
+            <div class="stat-line"><span>通过题目</span><b class="ac">{{ month_ac }}</b></div>
+        </div>
+    </div>
+
+    <div class="p-right">
+        <div class="card">
+            <h3>💎 估值构成（刷题部分）</h3>
+            {% if rating_items %}
+            <table class="q-table small">
+                <tr><th>题目</th><th>难度</th><th>错次</th><th>系数</th><th>得分</th></tr>
+                {% for it in rating_items %}
+                <tr>
+                    <td><a href="/question/{{ it.qid }}">{{ it.title }}</a></td>
+                    <td><span class="tag diff" style="background:{{ diff_color(it.difficulty) }}">{{ it.difficulty }}</span></td>
+                    <td>{{ it.wrong }}</td>
+                    <td>{{ it.eff|round(2) }}</td>
+                    <td><b>+{{ it.score }}</b></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="hint">同一题重复提交不重复计分，仅首次做对计入。</p>
+            {% else %}
+            <p class="hint">还没有做对的题目，快去题单刷题吧。</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>🏅 比赛分明细</h3>
+            {% if contest_items %}
+            <table class="q-table small">
+                <tr><th>比赛</th><th>名次</th><th>原始</th><th>衰减</th><th>实得分</th></tr>
+                {% for it in contest_items %}
+                <tr>
+                    <td><a href="/contest/{{ it.cid }}">{{ it.title }}</a></td>
+                    <td>{{ it.rank }}/{{ it.people }}</td>
+                    <td>{{ it.raw }}</td>
+                    <td>×{{ it.factor }}</td>
+                    <td><b>+{{ it.got }}</b></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="hint">比赛分从<b>比赛结束时间</b>起算衰减，未结束的比赛不衰减。</p>
+            {% else %}
+            <p class="hint">还没有参赛记录。</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>🎁 贡献分明细</h3>
+            {% if contrib_items %}
+            <table class="q-table small">
+                <tr><th>类型</th><th>内容</th><th>原始</th><th>衰减</th><th>实得分</th></tr>
+                {% for it in contrib_items %}
+                <tr>
+                    <td><span class="tag {% if it.type=='选入题库' %}practice{% else %}timed{% endif %}">{{ it.type }}</span></td>
+                    <td>{{ it.title }}{% if it.difficulty %} <span class="tag diff" style="background:{{ diff_color(it.difficulty) }}">{{ it.difficulty }}</span>{% endif %}</td>
+                    <td>{{ it.base }}</td>
+                    <td>×{{ it.factor }}</td>
+                    <td><b>+{{ it.got }}</b></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="hint">贡献分每天衰减 1.5%，最低可到 0，需持续贡献维持。</p>
+            {% else %}
+            <p class="hint">还没有贡献记录。题目<b>被选入主题库</b>、或入选官方题单即可获得贡献分（仅出题通过审核不再加分）。</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>📝 刷卷分明细</h3>
+            {% if paper_items %}
+            <table class="q-table small">
+                <tr><th>试卷</th><th>轮次</th><th>得分</th><th>得分率</th><th>实得分</th></tr>
+                {% for it in paper_items %}
+                <tr>
+                    <td>{{ it.title }}</td>
+                    <td>第 {{ it.attempt or 1 }} 轮</td>
+                    <td>{{ it.got }} / {{ it.full }}</td>
+                    <td>{{ it.rate }}%</td>
+                    <td><b>+{{ it.gain }}</b></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="hint">刷卷分 = 得分率 × 100（86% 即 +86）。同一套卷允许多轮，取<b>最高得分率</b>那一轮，不重复累加。刷卷分不衰减。</p>
+            {% else %}
+            <p class="hint">还没有刷卷记录。完成一套试卷并提交后，按得分率计入。</p>
+            {% endif %}
+        </div>
+
+        {% if penalty_items %}
+        <div class="card penalty-card">
+            <h3>⚠️ 违规扣分</h3>
+            <table class="q-table small">
+                <tr><th>场次</th><th>原因</th><th>原扣</th><th>已恢复</th><th>剩余</th></tr>
+                {% for it in penalty_items %}
+                <tr>
+                    <td>{% if it.contest_id %}<a href="/contest/{{ it.contest_id }}">#C{{ '%04d'|format(it.contest_id) }}</a>{% else %}-{% endif %}</td>
+                    <td>{{ it.reason }}</td>
+                    <td>{{ it.points }}</td>
+                    <td>{{ it.days * cheat_recover }}</td>
+                    <td><b class="penalty-val">−{{ it.remain }}</b></td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="hint">每天自动恢复 {{ cheat_recover }} 分，恢复完毕记录自动清除。</p>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h3>🔥 最近一个月刷题日历</h3>
+            <div class="heatmap">
+                {% for c in cells %}
+                    {% if c %}
+                        <div class="cell level-{{ c.level }}" title="{{ c.date }}：提交 {{ c.count }} 次，AC {{ c.ac }} 题"></div>
+                    {% else %}
+                        <div class="cell empty-cell"></div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="legend">
+                <span>少</span>
+                <div class="cell level-0"></div><div class="cell level-1"></div>
+                <div class="cell level-2"></div><div class="cell level-3"></div>
+                <div class="cell level-4"></div>
+                <span>多</span>
+                <span class="legend-note">截至 {{ today }}</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📊 难度分布（已通过 / 总题数）</h3>
+            {% for d in diff_stats %}
+            <div class="diff-row">
+                <span class="diff-label" style="color:{{ diff_color(d.name) }}">{{ d.name }}</span>
+                <div class="bar-wrap">
+                    <div class="bar-fill" style="width:{{ d.pct }}%;background:{{ diff_color(d.name) }}"></div>
+                </div>
+                <span class="diff-num">{{ d.ac }}/{{ d.total }}</span>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="card">
+            <h3>🕘 最近提交记录</h3>
+            <table class="q-table small">
+                <tr><th>时间</th><th>题目</th><th>难度</th><th>结果</th></tr>
+                {% for r in recent %}
+                <tr>
+                    <td class="mono">{{ r.time }}</td>
+                    <td><a href="/question/{{ r.qid }}">{{ fmt_qid(r.qid) }} {{ r.title }}</a></td>
+                    <td><span class="tag diff" style="background:{{ diff_color(r.difficulty) }}">{{ r.difficulty }}</span></td>
+                    <td>{% if r.correct %}<span class="tag ac">AC</span>{% else %}<span class="tag wa">WA</span>{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">暂无提交记录</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        {% if is_me %}
+        <div class="card">
+            <h3>❌ 错题本（{{ wrong_cnt }}）</h3>
+            <p class="hint">做错的题会自动加入，重做答对后自动移出。</p>
+            <a href="/wrong_book" class="btn-small primary">进入错题本</a>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h3>✍️ {{ '我出的题' if is_me else 'TA 出的题' }}（{{ my_questions|length }}）</h3>
+            {% if my_questions %}
+            <table class="q-table small">
+                <tr><th>编号</th><th>题目</th><th>题型</th><th>主题库</th><th>状态</th></tr>
+                {% for q in my_questions %}
+                <tr>
+                    <td class="mono">{{ fmt_qid(q.id) }}</td>
+                    <td><a href="/question/{{ q.id }}">{{ q.title }}</a></td>
+                    <td><span class="tag qtype-{{ q.qtype }}">{{ qtypes[q.qtype] }}</span></td>
+                    <td>{% if q.in_main_bank %}<span class="tag ac">✓ 在库</span>{% else %}<span class="tag">未入</span>{% endif %}</td>
+                    <td>{% if q.verified %}<span class="tag ac">已发布</span>{% else %}<span class="tag">待审核</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </table>
+            <p class="hint">自己出的题默认不在主题库，需管理员选中才会对所有人可见。</p>
+            {% else %}
+            <p class="empty">还没有出过题</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>📝 {{ '我发布的试卷' if is_me else 'TA 发布的试卷' }}（{{ my_papers|length }}）</h3>
+            {% if my_papers %}
+            <ul class="post-list">
+                {% for p in my_papers %}
+                <li><a href="/paper/{{ p.id }}">{{ p.title }}</a>
+                    <span class="hint">共 {{ p.total_score }} 分</span></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="empty">还没有发布试卷</p>
+            {% endif %}
+        </div>
+
+        {% if pinned_post %}
+        <div class="card pinned-post">
+            <h3>📌 置顶文章</h3>
+            <a href="/post/{{ pinned_post.id }}" class="pinned-title">{{ pinned_post.title }}</a>
+            <p class="post-excerpt">{{ pinned_post.content[:150] }}{% if pinned_post.content|length > 150 %}...{% endif %}</p>
+            <p class="post-meta-line">{{ pinned_post.created_at }} ｜ 💬 {{ pinned_post.comment_count }}</p>
+            {% if is_me %}<a href="/pin_post/{{ pinned_post.id }}" class="btn-small">取消置顶</a>{% endif %}
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h3>📝 我的文章（{{ posts|length }}）</h3>
+            {% if posts %}
+            <ul class="post-list">
+                {% for p in posts %}
+                <li>
+                    <a href="/post/{{ p.id }}">{{ p.title }}</a>
+                    <span class="file-meta">{{ p.created_at }} ｜ 💬 {{ p.comment_count }}</span>
+                    {% if is_me %}
+                        <a href="/pin_post/{{ p.id }}" class="btn-small">
+                            {% if u and u.pinned_post_id == p.id %}取消置顶{% else %}📌 置顶{% endif %}
+                        </a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="empty">还没有发布文章</p>
+            {% endif %}
+            {% if is_me %}<a href="/forum/new" class="btn-small">✍️ 写文章</a>{% endif %}
+        </div>
+
+        <div class="card">
+            <h3>✅ 已通过题目（{{ solved|length }}）</h3>
+            <div class="solved-list">
+                {% for s in solved %}
+                <a href="/question/{{ s.id }}" class="solved-item" title="{{ s.subject }}">
+                    <span class="dot" style="background:{{ diff_color(s.difficulty) }}"></span>
+                    {{ fmt_qid(s.id) }} {{ s.title }}
+                </a>
+                {% else %}
+                <p class="empty">还没有通过任何题目，去做题吧！</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

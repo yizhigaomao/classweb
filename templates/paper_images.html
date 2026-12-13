@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>配图 - {{ p.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>🖼️ 试卷配图</h1>
+        <a href="/paper/{{ p.id }}" class="btn-small">← 返回试卷</a>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <p class="hint">
+            给试卷里的题目上传配图（几何图形、数轴、函数图像等）。<br>
+            引用题库的题目若题库已有图，会自动带过来，这里可覆盖。<br>
+            全部选好后点底部「保存配图」。
+        </p>
+    </div>
+
+    <form method="POST" action="/paper/{{ p.id }}/images" enctype="multipart/form-data">
+    {% for pr in problems %}
+    <div class="card section">
+        <h3>第 {{ loop.index }} 题
+            <span class="tag qtype-{{ pr.qtype }}">{{ qtypes[pr.qtype] }}</span>
+            <span class="score-tag">{{ pr.score }} 分</span>
+        </h3>
+        <div class="q-title">{{ pr.title }}</div>
+        <div class="q-content">{{ pr.content }}</div>
+
+        {% if pr.image %}
+        <div class="img-row">
+            <img src="/qimg/{{ pr.image }}" class="qimg-preview">
+            <label class="hint"><input type="checkbox" name="del_{{ pr.id }}"> 移除这张图</label>
+        </div>
+        {% endif %}
+        <div class="img-row">
+            <span class="hint">{% if pr.image %}更换为：{% else %}上传配图：{% endif %}</span>
+            <input type="file" name="img_{{ pr.id }}" accept="image/*">
+        </div>
+    </div>
+    {% endfor %}
+
+    <button class="btn primary">保存配图</button>
+    <a href="/paper/{{ p.id }}" class="btn">完成</a>
+    </form>
+</div>
+<style>
+.img-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.qimg-preview{max-width:320px;max-height:240px;border:1px solid #ddd;border-radius:6px;display:block}
+.qimg-thumb{max-width:120px;max-height:80px;border:1px solid #ddd;border-radius:4px}
+</style>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

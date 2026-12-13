@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>加入申请 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>📨 {{ t.name }} · 加入申请（{{ rows|length }}）</h1>
+<a href="/team/{{ tid }}/members" class="btn-small">👥 成员</a>
+<a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+{% for r in rows %}
+<div class="card section">
+<b>{{ r.uname }}</b><span class="hint">（学号 {{ r.sid }}）</span>
+<p class="hint">申请时间：{{ r.created_at }}</p>
+{% if r.message %}<div class="card" style="padding:8px;margin:6px 0">{{ r.message }}</div>{% endif %}
+<div class="ops">
+<form method="POST" action="/team/{{ tid }}/requests/{{ r.id }}/approve" style="display:inline">
+<button class="btn-small primary">✅ 通过</button></form>
+<form method="POST" action="/team/{{ tid }}/requests/{{ r.id }}/reject" style="display:inline"
+onsubmit="return confirm('拒绝「{{ r.uname }}」的申请？')">
+<button class="btn-small">❌ 拒绝</button></form>
+</div>
+</div>
+{% else %}
+<div class="card section"><p class="empty">暂无待处理的加入申请</p></div>
+{% endfor %}
+</div>
+</body></html>

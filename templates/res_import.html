@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📥 批量导入 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container res-wrap">
+
+<div class="header"><h1>📥 批量导入校本试卷</h1><a class="btn-small" href="/res">← 返回列表</a></div>
+{% with m = get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+
+<div class="card section">
+  <h3>📐 校本导入格式（完整说明如下）</h3>
+  <p class="hint">每份试卷用单独一行 <code>====</code> 分隔；试卷信息按「标题: / 科目: / 年级:」写在题目行之前；
+    <code>#</code> 开头是注释行。下面列出全部题型、小问写法、可选标记与示例，请按此格式填写。</p>
+  <pre class="fmt">{{ unify_help }}</pre>
+  <div class="tip-box" style="margin-top:10px;font-size:13px">
+    <b>⚠️ 本页（校本资源导入）与「标准统一格式」的不同：</b><br>
+    1. 题干字段仍是标准的 <code>类型::题名::题干::答案::分值</code>；但本页可以一次导入<b>多份试卷</b>，用单独一行 <code>====</code> 分隔，试卷信息（标题 / 科目 / 年级）写在题目行之前。<br>
+    2. 行尾的 <code>::%科目</code> 和 <code>::^难度</code> 在<b>校本导入里会被忽略</b>——科目 / 年级以试卷信息为准（那是题库导入专用标记）。<br>
+    3. <code>::#解析</code> 仍生效，会存进题目的解析；<code>::@评分标准</code> 供主观题自评。<br>
+    4. 本页<b>支持</b> <code>T00007 10</code> 引用题库已审核题（题库导入页不支持）。<br>
+    5. 多小问写法与标准一致：题干写 [1][2]、答案用 <code>||</code>、分值用逗号；选择题每问选项各写一组、组内用 <code>||</code> 拆。收藏到错题本时可按小问选择。<br>
+    6. JSON 模式（切到上方「JSON 格式」标签）字段结构不同，请点「下载模板」参照，不要用文本格式直接填。
+  </div>
+  <p><a class="btn-small" href="/res/import/template">⬇️ 下载模板</a></p>
+</div>
+
+<form method="POST" class="card section">
+  <div class="res-row">
+    <label class="opt"><input type="radio" name="mode" value="text" checked onchange="sw('text')"> 文本格式（推荐）</label>
+    <label class="opt"><input type="radio" name="mode" value="json" onchange="sw('json')"> JSON 格式</label>
+  </div>
+  <div id="boxText">
+    <label class="field"><span>粘贴试卷文本</span>
+      <textarea name="text" rows="16" style="width:100%;font-family:Consolas,monospace" placeholder="标题: ...&#10;科目: 语文&#10;年级: 7上&#10;C::注音::下列正确的是::A::B::C::D::B::5"></textarea></label>
+  </div>
+  <div id="boxJson" style="display:none">
+    <label class="field"><span>粘贴 JSON</span>
+      <textarea name="json_text" rows="16" style="width:100%;font-family:Consolas,monospace" placeholder='{"papers":[{"title":"...","subject":"语文","grade":"7上","questions":[{"qtype":"choice","content":"...","option_a":"A","answer":"A","score":5}]}]}'></textarea></label>
+  </div>
+  <div class="res-row"><button class="btn-small primary" type="submit">📥 开始导入</button></div>
+</form>
+</div>
+<script>
+function sw(m){document.getElementById('boxText').style.display=m==='text'?'block':'none';
+  document.getElementById('boxJson').style.display=m==='json'?'block':'none';}
+</script>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

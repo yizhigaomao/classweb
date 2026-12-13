@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>我的账号</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>👤 我的账号</h1>
+        <div><a href="/index" class="btn-small">首页</a> <a href="/logout" class="btn-small">退出</a></div>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="section card">
+        <h2>账号信息</h2>
+        <p>学号：<b>{{ me.student_id }}</b>{% if current_user.is_admin %} <span class="tag admin">管理员</span>{% endif %}</p>
+        <p>昵称：{{ me.name or '（未设置）' }}</p>
+        <p>状态：{% if me.banned %}<span class="no-text">已封禁</span>{% else %}<span class="ok-text">正常</span>{% endif %}</p>
+        <p>答题：{{ times }} 次，正确 {{ cor }} 次，正确率 <b>{{ acc }}%</b></p>
+    </div>
+
+    <div class="section card">
+        <h2>✏️ 修改昵称</h2>
+        <form method="POST">
+            <input type="hidden" name="action" value="name">
+            <input name="name" placeholder="新昵称" value="{{ me.name or '' }}">
+            <button>保存昵称</button>
+        </form>
+    </div>
+
+    <div class="section card">
+        <h2>🔑 修改密码</h2>
+        <form method="POST">
+            <input type="hidden" name="action" value="pwd">
+            <input type="password" name="old_password" placeholder="当前密码" required>
+            <input type="password" name="new_password" placeholder="新密码（至少4位）" required>
+            <input type="password" name="new_password2" placeholder="再输入一次新密码" required>
+            <button>修改密码</button>
+        </form>
+    </div>
+
+    <div class="section card" id="devices">
+        <h2>💻 我的信任设备（{{ my_devs|length }} / {{ dev_max }}）</h2>
+        <p class="hint">这些设备登录你的账号时<b>不会被异地封控</b>。换了新电脑/手机需要管理员放行一次，之后就一直在册。
+            {% if cur_dev %}当前这台：<span class="mono">{{ cur_dev }}</span>{% endif %}</p>
+        <table class="q-table small">
+            <tr><th>#</th><th>备注</th><th>设备码</th><th>MAC</th><th>登记 IP</th><th>时间</th><th>操作</th></tr>
+            {% for d in my_devs %}
+            <tr>
+                <td>{{ d.id }}{% if d.is_current %} <span class="badge">当前</span>{% endif %}</td>
+                <td>
+                    <form method="POST" action="/profile/devices/label" style="display:inline">
+                        <input type="hidden" name="id" value="{{ d.id }}">
+                        <input type="text" name="label" value="{{ d.label or '' }}" placeholder="如：家里电脑" size="12">
+                        <button class="btn-small">改</button>
+                    </form>
+                </td>
+                <td class="mono">{{ d.dev_short or '—' }}</td>
+                <td class="mono">{{ d.mac or '—' }}</td>
+                <td class="mono">{{ d.ip or '—' }}</td>
+                <td>{{ d.created_at }}</td>
+                <td>
+                    <form method="POST" action="/profile/devices/remove" style="display:inline"
+                          onsubmit="return confirm('移除后这台设备再登录需要管理员放行，确定？')">
+                        <input type="hidden" name="id" value="{{ d.id }}">
+                        <button class="btn-small reject">移除</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">还没有登记过设备（下次登录会自动登记）</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="section card" id="ips">
+        <h2>🌐 我的信任地点（{{ my_ips|length }} / {{ ip_max }}）</h2>
+        <p class="hint">在这些上网地点登录你的账号<b>不会被异地封控</b>；换了地方（比如去了同学家）需要管理员放行一次，
+            放行后是<b>新增一条</b>，原来这些地点继续有效。
+            {% if cur_ip %}当前地点：<span class="mono">{{ cur_ip }}</span>{% endif %}<br>
+            <b>只能移除，不能自己新增</b>——需要新增上网地点请找管理员。</p>
+        <table class="q-table small">
+            <tr><th>#</th><th>备注</th><th>IP</th><th>来源</th><th>时间</th><th>操作</th></tr>
+            {% for i in my_ips %}
+            <tr>
+                <td>{{ i.id }}{% if i.is_current %} <span class="badge">当前</span>{% endif %}</td>
+                <td>
+                    <form method="POST" action="/profile/ips/label" style="display:inline">
+                        <input type="hidden" name="id" value="{{ i.id }}">
+                        <input type="text" name="label" value="{{ i.label or '' }}" placeholder="如：家里" size="12">
+                        <button class="btn-small">改</button>
+                    </form>
+                </td>
+                <td class="mono">{{ i.ip or '—' }}</td>
+                <td>{{ i.created_by or '—' }}</td>
+                <td>{{ i.created_at }}</td>
+                <td>
+                    <form method="POST" action="/profile/ips/remove" style="display:inline"
+                          onsubmit="return confirm('移除后从该地点登录需要管理员放行，确定？')">
+                        <input type="hidden" name="id" value="{{ i.id }}">
+                        <button class="btn-small reject">移除</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="empty">还没有信任地点（登录后会自动把你最常用的地点记进来）</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>批量导入题库</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>📥 批量导入题库</h1><a href="/questions" class="btn-small">题库</a></div>
+
+    {% with m = get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+
+    {% include '_ai_prompt.html' %}<div class="card section">
+        <h3>📐 导入格式说明</h3>
+        <pre class="help-box">{{ unify_help }}</pre>
+        <div style="background:#fff8e6;border:1px solid #f0d38a;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.8;color:#7a5200">
+          <b>⚠️ 本页（题库批量导入）与「标准统一格式」的不同 —— 请务必先看：</b><br>
+          1. 上方说明里的 <code>类型::题名::题干::答案::分值</code> 是<b>标准格式</b>，本页按它解析；<b>不是</b>旧版的「类型::科目::题名::难度::题干…」。旧格式在这里会被当成字段错位。<br>
+          2. <b>只有本页</b>会读取行尾的 <code>::%科目</code> 和 <code>::^难度</code>（例：<code>::%数学::^入门</code>）；不写则科目=未分类、难度=入门。试卷 / 校本 / 比赛导入里这两个标记会被忽略。<br>
+          3. <code>::#解析</code> 在本页会存进题目的「解析」字段；<code>::@评分标准</code> 只给主观题自评用。<br>
+          4. 本页<b>不支持</b> <code>T00007 10</code> 这种「引用题库已有题」的写法——那是试卷 / 比赛导入专用的。<br>
+          5. 选了「团队」归属时导入为团队内部题，不进主题库、无需审核；选「公开题库」则需审核后所有人可见。<br>
+          6. 分隔符请保持默认 <code>::</code>；选 <code>|</code> 或 <code>;;</code> 会走旧解析器，行尾标记 <code>% ^ #</code> 不再生效。
+        </div>
+    </div>
+
+    <div class="card section">
+        <h3>📐 分隔符（重要）</h3>
+        <p class="hint">
+            默认用<b>双冒号 <code>::</code></b>——数学题干里几乎不会出现，
+            所以可以放心书写绝对值竖线 <code>|a|</code>、范数 <code>||x||</code> 等。
+        </p>
+        <p class="hint">
+            数学公式请用 LaTeX，包裹在 <code>$...$</code> 中会自动渲染，
+            如 <code>$x^2$</code>、<code>$\frac{1}{2}$</code>、<code>$|a-1|$</code>。
+        </p>
+    </div>
+
+    <form method="POST" class="card section" onsubmit="return confirmSubmit()">
+        <h3>✍️ 粘贴题目</h3>
+        <label class="field">
+            <span>分隔符</span>
+        <p>
+        <b>归属</b>
+        <select name="team_id">
+            <option value="">公开题库（需审核，通过后所有人可见）</option>
+            {% for t in my_teams %}<option value="{{ t.id }}">👥 {{ t.name }}（团队内部，仅成员可见）</option>{% endfor %}
+        </select>
+        <span class="hint">选团队则导入为内部题目，不进主题库、无需公开审核</span>
+        </p>
+            <select name="sep" id="sepSel">
+                <option value="::">:: （推荐，双冒号）</option>
+                <option value="|">| （竖线，兼容旧格式）</option>
+                <option value=";;">;; （双分号）</option>
+            </select>
+        </label>
+        <div style="display:flex;gap:6px;align-items:flex-start"><textarea style="flex:1" name="batch_text" id="batchText" rows="14"
+            placeholder="每行一题，标准格式：类型::题名::题干::答案::分值[::A::B::C::D][::#解析][::%科目][::^难度]&#10;F::圆的面积::半径为1的圆面积（保留 $\pi$）::π;3.14::10::面积公式 $\pi r^2$::%数学::^入门&#10;C::两数之和::计算 $1+1$ 等于几？::B::10::1::2::3::4::基础加法::%数学::^入门&#10;S::默写::默写《静夜思》前两句::床前明月光;疑是地上霜::10::%语文::^入门" oninput="updateStats()"></textarea>
+            <button type="button" class="fx-btn" onclick="openFormulaEditor('batchText')">∑ 公式</button></div>
+        <small class="hint fx-tip">公式请用 <code>$...$</code> 包裹（如 <code>$x^{2}$</code>、<code>$\frac{a}{b}$</code>），否则会当普通文字、不会渲染；也可点 ∑ 按钮插入。</small>
+
+        <label class="chk" style="margin-top:14px">
+            <input type="checkbox" name="want_image" value="1" id="wantImg">
+            导入后我要给题目配图（下一步会逐题上传）
+        </label>
+
+        <button type="submit" class="btn primary">导入题库</button>
+    </form>
+
+    <p class="hint">
+        {% if current_user.can_review %}你是管理员/副管理员，导入的题目将<b>直接发布</b>。{% else %}导入的题目需管理员审核后才会进入题库。{% endif %}
+    </p>
+</div>
+
+<script>
+function confirmSubmit(){
+  var v=document.getElementById('batchText').value.trim();
+  if(!v){ alert('请先粘贴题目内容'); return false; }
+  var n=v.split('\n').filter(function(x){ return x.trim() && !x.trim().startsWith('#'); }).length;
+  return confirm('共检测到 '+n+' 行，确认导入？');
+}
+</script>
+<script>
+function updateStats(){
+  var sep=document.getElementById('sepSel').value;
+  var t=document.getElementById('batchText').value;
+  var lines=t.split('\n').filter(function(x){return x.trim() && x.trim()[0]!=='#';});
+  var ok=0, c=0, f=0, sp=0, bad=[];
+  lines.forEach(function(l,i){
+    var k=l.trim()[0].toUpperCase();
+    var n=(l.split(sep).length-1);
+    var std = (k==='C')?10:6;
+    if(k==='C'){ if(n===std){ok++;c++;} else bad.push('第'+(i+1)+'行'); }
+    else if(k==='F'){ if(n===std){ok++;f++;} else bad.push('第'+(i+1)+'行'); }
+    else if(k==='S'){ if(n===std){ok++;sp++;} else bad.push('第'+(i+1)+'行'); }
+    else bad.push('第'+(i+1)+'行');
+  });
+  var box=document.getElementById('statBox');
+  box.innerHTML = '共 '+lines.length+' 行：选择题 '+c+'、填空题 '+f+'、解答题 '+sp
+    + (bad.length? ' ｜ <b style="color:#c33">格式异常 '+bad.length+' 行：'+bad.slice(0,5).join('、')+(bad.length>5?' …':'')+'</b>' : ' ｜ <b style="color:#1a7a3c">格式全部正确</b>');
+}
+document.getElementById('sepSel').addEventListener('change', updateStats);
+updateStats();
+</script>
+<script src="/static/formula_editor.js"></script>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

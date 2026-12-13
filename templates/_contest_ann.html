@@ -1,0 +1,38 @@
+{% if my_anns %}
+<div id="caMask" class="ann-mask">
+  <div class="ann-box">
+    <div class="ann-head" style="background:linear-gradient(135deg,#fff3e0,#ffe0b2)">
+      <span class="ann-icon">📣</span>
+      <b>比赛公告（{{ my_anns|length }} 条）</b>
+      <button type="button" class="ann-x" onclick="closeContestAnns()">×</button>
+    </div>
+    <div class="ann-body">
+      {% for a in my_anns %}
+      <div class="ca-item">
+        <div class="ca-t">{{ a.title }}</div>
+        <div style="white-space:pre-wrap">{{ a.content }}</div>
+        <div class="ca-m">—— {{ a.author_name }} ｜ {{ a.created_at }}</div>
+      </div>
+      {% if not loop.last %}{% endif %}
+      {% endfor %}
+    </div>
+    <div class="ann-foot">
+      <span class="hint">关闭后本次比赛不再重复弹出</span>
+      <button type="button" class="btn primary" onclick="closeContestAnns()">我知道了</button>
+    </div>
+  </div>
+</div>
+<script>
+function closeContestAnns(){
+  var m = document.getElementById('caMask');
+  if(m) m.style.display = 'none';
+  var ids = [{% for a in my_anns %}{{ a.id }}{% if not loop.last %},{% endif %}{% endfor %}];
+  ids.forEach(function(id){
+    try{
+      var fd = new FormData();
+      fetch('/contest/announcement/' + id + '/read', {method:'POST', body:fd});
+    }catch(e){}
+  });
+}
+</script>
+{% endif %}

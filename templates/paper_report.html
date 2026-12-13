@@ -1,0 +1,114 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>报告 - {{ p.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style>
+.attempt-tag{font-size:13px;background:#e3f2fd;color:#1565c0;padding:2px 8px;border-radius:10px;vertical-align:middle}
+.exp-box{background:#f1f8e9;border-left:3px solid #7cb342;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.btn-small.on{background:#1565c0;color:#fff}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>📊 {{ p.title }} - 报告</h1>
+        <a href="/papers" class="btn-small">← 试卷列表</a>
+    </div>
+
+    {% if sess.judge_done is defined and sess.judge_done == 0 %}
+    <div class="card note-box">
+        <b>⏳ 还有主观题未自判，当前得分尚未结算完成。</b>
+        <a href="/paper/{{ p.id }}/selfjudge" class="btn-small primary">继续自判</a>
+    </div>
+    {% endif %}
+    {% if not sess.submitted_at %}
+    <div class="card note-box">
+        <b>⚠️ 本轮尚未提交</b> —— 以下为已保存的作答内容，不计入成绩，回到答题页可继续作答并提交。
+        <a href="/paper/{{ p.id }}/take" class="btn-small">继续作答</a>
+    </div>
+    {% endif %}
+
+    <div class="card section summary">
+        <h2>得分 {{ sess.total_score }} / {{ sess.full_score }}
+            <span class="attempt-tag">第 {{ cur_attempt }} 轮</span></h2>
+        <p>答对 {{ sess.correct_count }} 题 ｜ {% if sess.submitted_at %}提交于 {{ sess.submitted_at }}{% else %}尚未提交{% endif %}</p>
+        {% if history|length > 1 %}
+        <p class="hint">历史轮次：
+            {% for h in history %}
+            <a href="/paper/{{ p.id }}/report?attempt={{ h.attempt }}"
+               class="btn-small {{ 'on' if h.attempt == cur_attempt else '' }}">第{{ h.attempt }}轮 {{ h.total_score }}/{{ h.full_score }}</a>
+            {% endfor %}
+        </p>
+        {% endif %}
+        {% if allow_retake %}
+        <form method="POST" action="/paper/{{ p.id }}/restart" style="margin-top:8px">
+            <input type="hidden" name="mode" value="retake">
+            <button type="submit" class="btn-small primary"
+                onclick="return confirm('将开始新一轮作答，本轮成绩会保留在历史记录中，确定？')">🔄 再来一轮</button>
+        </form>
+        {% endif %}
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <p class="hint">判定标准：客观题答对即通过；主观题<b>自判满分</b>才通过，部分分计入错题。</p>
+        <a href="/wrong_book" class="btn-small">查看错题本（{{ wrong_items|length }} 道已加入）</a>
+    </div>
+
+    {% if wrong_items %}
+    <div class="card section">
+        <h3>❌ 错题（{{ wrong_items|length }}）</h3>
+        {% for it in wrong_items %}
+        <div class="wrong-item">
+            <b>{{ loop.index }}. {{ it.pr.title }}</b>
+            <span class="tag qtype-{{ it.pr.qtype }}">{{ qtypes[it.pr.qtype] }}</span>
+            <span class="score-tag">{{ it.got }} / {{ it.full }} 分</span>
+            <p class="hint">你的答案：{{ it.ans.answer if it.ans else '（未作答）' }}</p>
+            {% if it.pr.qtype != 'subjective' %}
+            <p class="hint">正确答案：{{ it.pr.answer }}</p>
+            {% endif %}
+            {% if show_exp and (it.pr.explanation or exp_img_urls(it.pr)) %}
+            <div class="exp-box"><b>💡 解析</b><div>{{ it.pr.explanation }}</div>{{ exp_imgs(exp_img_urls(it.pr)) }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card section">
+        <h3>📋 逐题明细</h3>
+        {% for it in items %}
+        <div class="detail-item {{ 'ok' if it.correct else 'bad' }}">
+            <div class="d-head">
+                <b>第 {{ loop.index }} 题：{{ it.pr.title }}</b>
+                <span class="tag qtype-{{ it.pr.qtype }}">{{ qtypes[it.pr.qtype] }}</span>
+                {% if it.correct %}<span class="tag ac">✓ {{ it.got }}/{{ it.full }}</span>
+                {% else %}<span class="tag reject">✗ {{ it.got }}/{{ it.full }}</span>{% endif %}
+            </div>
+            {% for im in pb_images(it.pr) %}<div class="q-img"><img src="{{ im.url }}" alt="题目配图"></div>{% endfor %}
+        <div class="q-content">{{ it.pr.content }}</div>
+            {% if it.pr.note %}
+            <div class="note-box">
+                <b>📌 补充说明：</b><span style="white-space:pre-wrap">{{ it.pr.note }}</span>
+            </div>
+            {% endif %}
+            {% if it.pr.qtype == 'choice' %}
+            <p class="hint">A. {{ it.pr.option_a }}　B. {{ it.pr.option_b }}　C. {{ it.pr.option_c }}　D. {{ it.pr.option_d }}</p>
+            {% endif %}
+            {% if show_exp and (it.pr.explanation or exp_img_urls(it.pr)) %}
+            <div class="exp-box"><b>💡 解析</b><div>{{ it.pr.explanation }}</div>{{ exp_imgs(exp_img_urls(it.pr)) }}</div>
+            {% endif %}
+            <p class="hint">你的答案：{{ it.ans.answer if it.ans else '（未作答）' }}
+                {% if it.pr.qtype == 'subjective' and it.ans %}｜ 自判 {{ it.ans.self_score }} 分：{{ it.ans.self_reason }}{% endif %}</p>
+            {% if it.pr.qtype != 'subjective' %}<p class="hint">正确答案：{{ it.pr.answer }}</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <button class="btn" onclick="window.print()">🖨️ 打印 / 导出</button>
+</div>
+<style>
+.q-img{margin:8px 0}
+.q-img img{max-width:100%;max-height:420px;border:1px solid #e0e0e0;border-radius:6px;display:block}
+</style>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

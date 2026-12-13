@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>用户功能与限速配置</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.p-box{max-width:900px;margin:0 auto}
+.p-cols{display:flex;gap:16px;flex-wrap:wrap}
+.p-left{width:220px;min-width:180px}
+.p-right{flex:1;min-width:320px}
+.p-user{display:block;padding:7px 10px;border:1px solid #e3e3e3;border-radius:6px;margin-bottom:5px;cursor:pointer;background:#fff;text-decoration:none;color:#333;font-size:13px}
+.p-user.on{background:#eaf3ff;border-color:#4a86c8;font-weight:bold}
+.f-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}
+.f-item{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #eee;border-radius:6px;font-size:13px}
+.f-item input{width:auto}
+</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container p-box">
+  <div class="header"><h1>⚙️ 用户功能与限速配置</h1><a href="/admin" class="btn-small">← 管理后台</a></div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h3>🌐 全局上传限速</h3>
+    <form method="POST" action="/admin/user_policy/global" class="inline-form" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+      <label class="field" style="flex:1;min-width:180px"><span>默认每人限速（KB/s，0=不限）</span>
+        <input type="number" name="global_kbps" min="0" value="{{ global_kbps }}"></label>
+      <label class="field" style="flex:1;min-width:180px"><span>全站总带宽上限（KB/s，0=不限；超了每人降速）</span>
+        <input type="number" name="total_kbps" min="0" value="{{ total_kbps }}"></label>
+      <button type="submit" class="btn primary">保存全局设置</button>
+    </form>
+  </div>
+
+  <div class="p-cols">
+    <div class="p-left card">
+      <h3>选择用户</h3>
+      {% for u in users %}
+      <a class="p-user {{ 'on' if target and target.id==u.id else '' }}" href="/admin/user_policy?uid={{ u.id }}">
+        {{ u.name or u.student_id }} <span class="muted">({{ u.student_id }})</span>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="p-right card">
+      {% if target %}
+      <h3>配置：{{ target.name or target.student_id }}</h3>
+      <form method="POST" action="/admin/user_policy">
+        <input type="hidden" name="uid" value="{{ target.id }}">
+        <label class="field"><span>个人上传限速（KB/s，0=用全局默认）</span>
+          <input type="number" name="kbps" min="0" value="{{ target.upload_rate_kbps or 0 }}"></label>
+        <h4 style="margin:14px 0 4px">禁用的功能（勾选=禁止该用户使用）</h4>
+        <div class="f-grid">
+          {% for key,label in feature_defs %}
+          <label class="f-item"><input type="checkbox" name="feat_{{ key }}" value="1" {{ 'checked' if key in target_dis else '' }}> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <p class="muted" style="font-size:12px">主管理员始终拥有全部功能，不受此处配置影响。</p>
+        <button type="submit" class="btn primary">保存该用户配置</button>
+      </form>
+      {% else %}
+      <p class="muted">从左侧选择一个用户进行配置。</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

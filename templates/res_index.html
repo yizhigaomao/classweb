@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📚 校本资源 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+{% include '_res_style.html' %}
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container res-wrap">
+
+<div class="header"><h1>📚 校本资源</h1>
+  <div class="res-ops" style="margin:0">
+    <a class="btn-small" href="/wrong_book">❌ 我的错题本</a>
+    {% if can_edit %}<a class="btn-small primary" href="/res/new">＋ 添加试卷</a>
+    <a class="btn-small" href="/res/import">📥 批量导入</a>{% endif %}
+    {% if is_admin %}<a class="btn-small" href="/res/auth">👤 授权管理</a>{% endif %}
+  </div>
+</div>
+{% with m = get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+
+<div class="card section">
+  <p class="hint" style="margin:0">
+    科目：语文 / 数学 / 英语 / 物理 / 数思 + 小四门（道法、历史、地理、生物），共 9 科。<br>
+    编号 = <b>科目拼音首字母（2 字母）＋ 年级编码 ＋ 5 位编号</b>，如
+    <span class="res-code">YW7S00001</span> = 语文 · 七年级上册 · 第 1 号。<br>
+    <span class="hint">年级编码：7S/7X/8S/8X/9S/9X（7~9 年级上下册）；编号固定 5 位，从 00001 起，同一科目同一年级内递增。</span><br>
+    题型、判分与「📝 试卷」一致；做错的题自动进入 <a href="/wrong_book">❌ 错题本</a>，可复习、重练。<br>
+    添加/编辑：主管理员及被授权的老师；<b>删除仅主管理员</b>。
+  </p>
+</div>
+
+<form method="GET" class="card section res-row">
+  <select name="subject" class="grow"><option value="">全部科目</option>
+    {% for s in subjects %}<option value="{{ s }}" {% if subject==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <select name="grade"><option value="">全部年级</option>
+    {% for g in grades %}<option value="{{ g }}" {% if grade==g %}selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+  <input name="q" value="{{ kw }}" placeholder="搜索标题 / 编号 / 说明" class="grow">
+  <button class="btn-small primary" type="submit">🔍 搜索</button>
+  <a class="btn-small" href="/res">清除</a>
+</form>
+
+{% for p in papers %}
+<div class="res-paper">
+  {% if p.image %}<img class="res-thumb" src="/uploads/{{ p.image }}" alt="封面">{% endif %}
+  <div class="meta">
+    <h3 style="margin:0 0 6px"><a href="/res/paper/{{ p.id }}">{{ p.title }}</a>
+      <span class="res-code">{{ p.code }}</span></h3>
+    <p class="hint" style="margin:4px 0">
+      <span class="res-tag">{{ p.subject }}</span><span class="res-tag g">{{ p.grade }}</span>
+      {{ p.qcount }} 题 · 满分 {{ p.total_score }} · {{ p.creator_name or '—' }} · {{ p.created_at }}
+    </p>
+    {% if p.description %}<p style="margin:4px 0">{{ p.description }}</p>{% endif %}
+    <div class="res-ops">
+      <a class="btn-small" href="/res/paper/{{ p.id }}">👀 预览 / 逐题配图</a>
+      <a class="btn-small primary" href="/res/paper/{{ p.id }}/take">✍️ 做题</a>
+      <form method="POST" action="/res/paper/{{ p.id }}/collect" class="res-inline">
+        <button class="btn-small" type="submit">⭐ 收藏到错题本</button></form>
+      {% if is_admin or p.creator_id|int == current_user.id|int %}<a class="btn-small" href="/editor/res/{{ p.id }}">✏️ 编辑</a>{% endif %}
+      {% if is_admin %}<form method="POST" action="/res/paper/{{ p.id }}/delete" class="res-inline" onsubmit="return confirm('确定删除这份校本试卷？')">
+        <button class="btn-small" type="submit">🗑 删除</button></form>{% endif %}
+    </div>
+  </div>
+</div>
+{% else %}<div class="card section"><p class="empty">暂无试卷{% if can_edit %}，点右上角「＋ 添加试卷」或「📥 批量导入」{% endif %}</p></div>{% endfor %}
+</div>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

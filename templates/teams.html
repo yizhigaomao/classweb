@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>团队</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>.t-card{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.t-card .meta{color:#666;font-size:13px}</style><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header">
+<h1>👥 团队</h1>
+{% if can_create %}<a class="btn primary" href="/team/create">+ 创建团队</a>{% endif %}
+</div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<h3>我的团队</h3>
+{% if mine %}
+{% for t in mine %}
+<div class="card t-card" style="margin:8px 0;padding:10px">
+<div>
+<b><a href="/team/{{ t.id }}">{{ t.name }}</a></b>
+{% if t.role == 'owner' %}<span class="tag" style="background:#e3f2fd;color:#1565c0">创建者</span>{% endif %}
+<div class="meta">{{ t.mcnt }} 人 ｜ 创建于 {{ t.created_at }}</div>
+{% if t.description %}<div class="meta">{{ t.description }}</div>{% endif %}
+</div>
+<a class="btn-small primary" href="/team/{{ t.id }}">进入</a>
+</div>
+{% else %}
+<p class="empty">你还没有加入任何团队</p>
+{% endfor %}
+{% endif %}
+</div>
+
+<div class="card section">
+<h3>其他团队</h3>
+{% if others %}
+{% for t in others %}
+<div class="card t-card" style="margin:8px 0;padding:10px">
+<div>
+<b><a href="/team/{{ t.id }}">{{ t.name }}</a></b>
+<div class="meta">{{ t.mcnt }} 人 ｜ 创建于 {{ t.created_at }}</div>
+{% if t.description %}<div class="meta">{{ t.description }}</div>{% endif %}
+</div>
+<div>
+<a class="btn-small" href="/team/{{ t.id }}">查看</a>
+<a class="btn-small primary" href="/team/{{ t.id }}/join">申请加入</a>
+</div>
+</div>
+{% else %}
+<p class="empty">暂无其他团队</p>
+{% endfor %}
+{% endif %}
+</div>
+
+{% if not can_create %}
+<div class="card section"><p class="hint">⚠️ 每人最多创建 1 个团队，你已创建 {{ created }} 个。</p></div>
+{% endif %}
+</div>
+<script src="/static/theme.js"></script></body></html>

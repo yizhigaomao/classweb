@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>反馈管理</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.fl-item{border:1px solid var(--ui-line,#e3e8f0);border-radius:10px;padding:13px 15px;margin-bottom:11px;background:#fff}
+.fl-item.pending{border-color:#f0d9a8;background:#fffdf8}
+.fl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:7px}
+.fl-head b{font-size:14.5px;color:#2b3450}
+.fl-meta{font-size:12px;color:#98a0b0}
+.fl-txt{font-size:13.5px;color:#2b3450;white-space:pre-wrap;line-height:1.75;margin:4px 0 9px}
+.fl-shots{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.fl-shots img{max-width:180px;max-height:140px;border:1px solid #e3e8f0;border-radius:6px;cursor:pointer}
+.fl-ops{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.fb-pending{color:#a05a12;background:#fff1e2;border-radius:20px;padding:2px 9px;font-size:11.5px}
+.fb-done{color:#2b7a3d;background:#e8f7ed;border-radius:20px;padding:2px 9px;font-size:11.5px}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="wrap">
+<div class="header"><h1>📮 反馈管理</h1><a class="btn-small" href="/more">← 更多功能</a></div>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+<p class="hint">待处理 <b>{{ pending_n }}</b> 条 ｜ 共 {{ items|length }} 条。处理完请点「删除」——会连同截图一起清掉，避免自动化任务重复提醒。</p>
+
+{% if items %}
+{% for it in items %}
+<div class="fl-item {% if it.status=='pending' %}pending{% endif %}">
+  <div class="fl-head">
+    <b>#{{ it.id }} {{ it.username }}</b>
+    {% if it.status=='pending' %}<span class="fb-pending">待处理</span>
+    {% else %}<span class="fb-done">已处理</span>{% endif %}
+    <span class="fl-meta">{{ it.created_at }}</span>
+  </div>
+  <div class="fl-txt">{{ it.content }}</div>
+  {% if it.images %}<div class="fl-shots">{% for im in it.images %}<img src="{{ im }}" alt="截图" onclick="window.open(this.src)">{% endfor %}</div>{% endif %}
+  <div class="fl-ops">
+    {% if it.status=='pending' %}
+    <form method="POST" action="/feedback/{{ it.id }}/status" style="display:inline" onsubmit="return confirm('标记为已处理？截图会保留，自动化不再提醒。');">
+      <input type="hidden" name="action" value="done"><button class="btn-small">✓ 标记已处理</button></form>
+    {% else %}
+    <form method="POST" action="/feedback/{{ it.id }}/status" style="display:inline">
+      <input type="hidden" name="action" value="pending"><button class="btn-small">↩ 重新待处理</button></form>
+    {% endif %}
+    <form method="POST" action="/feedback/{{ it.id }}/status" style="display:inline" onsubmit="return confirm('删除这条反馈？截图一并清理，不可恢复。');">
+      <input type="hidden" name="action" value="delete"><button class="btn-small danger">🗑 删除（处理完点这个）</button></form>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="card more-none" style="padding:26px;text-align:center;color:#98a0b0">暂无反馈。</div>
+{% endif %}
+</div>
+</body>
+</html>

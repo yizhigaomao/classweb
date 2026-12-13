@@ -1,0 +1,101 @@
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$','$'], ['\\(','\\)']],
+    displayMath: [['$$','$$'], ['\\[','\\]']],
+    processEscapes: true
+  },
+  options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] },
+  startup: { typeset: true }
+};
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script>
+// ===== CDN 不可用时的本地降级渲染 =====
+// 校园网 / 纯内网环境下 jsdelivr 可能访问不了，此时把常见 LaTeX 转成 HTML，
+// 至少让 $\frac{1}{6}$、$x^{2}$ 这类公式能看懂，不留一屏源码。
+(function(){
+  function fallback(){
+    if (window.MathJax && window.MathJax.startup && window.MathJax.typeset) return; // CDN 可用
+    var SYM = {
+      '\\times':'×','\\div':'÷','\\pm':'±','\\cdot':'·','\\le':'≤','\\ge':'≥',
+      '\\neq':'≠','\\approx':'≈','\\infty':'∞','\\circ':'°','\\prime':'′',
+      '\\alpha':'α','\\beta':'β','\\gamma':'γ','\\pi':'π','\\theta':'θ',
+      '\\Delta':'Δ','\\sum':'∑','\\int':'∫','\\sqrt':'√','\\angle':'∠',
+      '\\parallel':'∥','\\perp':'⊥','\\triangle':'△',
+      '\\lim':'lim','\\log':'log','\\ln':'ln','\\sin':'sin','\\cos':'cos',
+      '\\tan':'tan','\\to':'→','\\Rightarrow':'⇒','\\in':'∈','\\emptyset':'∅'
+    };
+    function conv(tex){
+      // 公式内容也只能作为文本插入， conv 自己生成的少量标签除外。
+      var s = tex.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // 顺序很关键：
+      // 1) 先删 \left \right（否则 \left 会被 \le 误伤成 "≤ft"）
+      s = s.replace(/\\(?:left|right)\b/g, '');
+      // 2) ^\cmd -> ^{\cmd}，让上标里的命令也走花括号分支
+      s = s.replace(/\^\s*\\([a-zA-Z]+)/g, '^{\\\$1}');
+      s = s.replace(/_\s*\\([a-zA-Z]+)/g, '_{\\\$1}');
+      // 3) 分数 \frac{a}{b}
+      s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,
+                    '<span class="mfrac"><span class="mnum">$1</span><span class="mden">$2</span></span>');
+      // 4) 根号 \sqrt[n]{x} / \sqrt{x}
+      s = s.replace(/\\sqrt\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g, '<sup>$1</sup>√($2)');
+      s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+      // 5) 符号（后不能紧跟字母，避免 \left 与 \le 冲突）
+      for (var k in SYM){
+        s = s.replace(new RegExp(k.replace(/\\/g,'\\\\') + '(?![a-zA-Z])', 'g'), SYM[k]);
+      }
+      // 6) 上下标
+      s = s.replace(/\^\s*\{([^{}]*)\}/g, '<sup>$1</sup>');
+      s = s.replace(/_\s*\{([^{}]*)\}/g, '<sub>$1</sub>');
+      s = s.replace(/\^\s*(\S)/g, '<sup>$1</sup>');
+      s = s.replace(/_\s*(\S)/g, '<sub>$1</sub>');
+      return s;
+    }
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [], n;
+    while ((n = walker.nextNode())){
+      if (!n.nodeValue || n.nodeValue.indexOf('$') < 0) continue;
+      var p = n.parentNode;
+      if (!p) continue;
+      var tag = (p.nodeName || '').toLowerCase();
+      if (tag === 'script' || tag === 'style' || tag === 'textarea' || tag === 'pre') continue;
+      nodes.push(n);
+    }
+    nodes.forEach(function(node){
+      var text=node.nodeValue, re=/\$([^$]{1,300}?)\$/g;
+      var last=0, m, found=false, frag=document.createDocumentFragment();
+      while((m=re.exec(text))){
+        found=true;
+        if(m.index>last) frag.appendChild(document.createTextNode(text.slice(last,m.index)));
+        var span=document.createElement('span');
+        span.innerHTML=conv(m[1]);  // conv 已转义公式文本，仅保留自身生成的排版标签
+        frag.appendChild(span); last=re.lastIndex;
+      }
+      if(!found) return;
+      if(last<text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag,node);
+    });
+  }
+  function boot(){
+    try { fallback(); } catch(e){}
+  }
+  // MathJax 异步脚本：成功会定义 window.MathJax.typeset；失败也要等一会儿再降级
+  var tries = 0;
+  var t = setInterval(function(){
+    tries++;
+    var ready = (window.MathJax && window.MathJax.startup &&
+                 window.MathJax.startup.document && window.MathJax.typeset);
+    var failed = !document.getElementById('MathJax-script') ||
+                 (window.MathJax === undefined && tries > 12);
+    if (ready){ clearInterval(t); return; }
+    if (tries > 25 || failed){ clearInterval(t); boot(); }
+  }, 300);
+})();
+</script>
+<style>
+.mfrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;
+       font-size:0.9em;margin:0 2px;}
+.mnum{border-bottom:1px solid currentColor;padding:0 3px;}
+.mden{padding:0 3px;}
+</style>

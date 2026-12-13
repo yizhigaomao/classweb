@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ fmt_qid(q.id) }} {{ q.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>{{ fmt_qid(q.id) }} {{ q.title }}</h1>
+        <div><a href="/questions" class="btn-small">← 题库</a></div>
+        {% set owner_kind = 'question' %}{% set owner_id = q.id %}{% set owner_team = q.team_id or 0 %}{% set owner_can = (q.uploader_id == current_user.id) or current_user.is_admin %}
+            {% if owner_can %}<a href="/question/{{ q.id }}/edit" class="btn-small">✏️ 编辑题目</a>{% endif %}
+            {% include '_owner_ops.html' %}
+    </div>
+
+    <div class="meta-row">
+        <span class="tag subject">{{ q.subject }}</span>
+        <span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span>
+        <span class="meta-info">出题人：{{ q.uploader }} ｜ {{ q.upload_time }}</span>
+    </div>
+
+    <div class="question">
+        <p class="q-text">{{ q.question }}</p>
+        {% if q.image %}
+        <img src="/qimg/{{ q.image }}" class="q-img" alt="题干图片">
+        {% endif %}
+        {% if q.qtype == 'code' %}
+        {# CODE_V1：编程题专用提交区 #}
+        <div class="code-panel" style="border:1px solid #7c5cff;border-radius:10px;padding:14px;background:#f8f6ff">
+            <p class="hint" style="margin:0 0 8px">
+                💻 编程语言 <b>C++11</b> ｜ 满分 <b>{{ code_info.fullscore }}</b> ｜ {{ code_info.n_tests }} 个测试点 ｜
+                默认超时 {{ code_info.timelimit }} 秒 / 内存 {{ code_info.memlimit }} MB
+            </p>
+            <form method="POST" action="/question/{{ q.id }}/submit_code" id="codeForm">
+                <textarea name="code" id="codeInput" rows="12" required
+                    placeholder="在此编写 C++11 代码，包含 int main()..."
+                    style="width:100%;box-sizing:border-box;font-family:Consolas,Monaco,monospace;font-size:13px;line-height:1.5"></textarea>
+                <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+                    <button type="submit" class="btn" id="codeSubmit">提交判题</button>
+                    <span class="hint" id="codeTipp">提交后自动发往 wandbox 后台判题，可在此等待结果或到「我的提交」查看。</span>
+                </div>
+            </form>
+            {% if code_last %}
+            <div id="judgeStatus" data-sid="{{ code_last.id }}" style="margin-top:12px;padding:10px;border-radius:8px;background:#eef2ff">
+                {% if code_last.status == 'done' %}
+                    <b>最近一次判题：{{ code_last.verdict }}</b> ｜ 得分 {{ code_last.score }} / {{ code_last.full_score }}
+                    {% if code_last.verdict == 'AC' %} ✅ 本题已 AC{% endif %}
+                {% else %}
+                    最近一次提交正在判题中…（状态：{{ code_last.status }}）
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <form method="POST">
+            {% if q.qtype == 'choice' %}
+            <label><input type="radio" name="answer" value="A" required> A. {{ q.option_a }}</label>
+            <label><input type="radio" name="answer" value="B"> B. {{ q.option_b }}</label>
+            <label><input type="radio" name="answer" value="C"> C. {{ q.option_c }}</label>
+            <label><input type="radio" name="answer" value="D"> D. {{ q.option_d }}</label>
+            {% elif q.qtype == 'special' %}
+            {% if q.judge_mode == 2 %}
+            <p class="hint">解答题（<b>给分点模式</b>）：按要点逐项给分，最终得分为命中要点之和。<b>满分才算 AC 并计入估值。</b></p>
+            {% else %}
+            <p class="hint">解答题（special judge）：作答中<b>包含</b>指定关键串即判对。</p>
+            {% endif %}
+            <textarea name="answer" rows="3" placeholder="写下你的解答..." required></textarea>
+            {% elif q.qtype == 'fill' %}
+            {% if q.judge_mode == 2 %}
+            <p class="hint">填空题（<b>数值区间</b>）：填区间内<b>任意数值</b>都算对，如 -1/2、0.25 这类分数也可以。</p>
+            {% elif q.judge_mode == 3 %}
+            <p class="hint">填空题（<b>关键词</b>）：作答中需包含题目要求的要素，表述可以不同。</p>
+            {% endif %}
+            <input name="answer" placeholder="{% if q.judge_mode == 2 %}填一个满足条件的数{% elif q.judge_mode == 3 %}写下你的答案{% else %}填写答案（忽略大小写与空格，多个等价答案均可）{% endif %}" required>
+            {% else %}
+            <input name="answer" placeholder="填写答案" required>
+            {% endif %}
+            <button type="submit" class="btn">提交作答</button>
+        {% from '_subq_macros.html' import subq_block %}{% if parts_of is defined and parts_of(q) %}{{ subq_block(q, 'answer') }}{% endif %}
+</form>
+        {% endif %}
+    </div>
+
+    {% if result %}
+    <div class="result-box {% if result.ok %}pass{% else %}fail{% endif %}">
+        {% if result.ok %}
+            <h2>✅ 回答正确</h2>
+        {% elif result.score and result.full and result.full > 1 %}
+            <h2>🟡 部分正确</h2>
+            <p>本题得分：<b>{{ result.score }} / {{ result.full }}</b>（满分才算 AC，才会计入估值）</p>
+            <p>你的答案：{{ result.ua }}</p>
+        {% else %}
+            <h2>❌ 回答错误</h2>
+            <p>你的答案：{{ result.ua }}</p>
+            <p class="hint">再想想～ 答错时不会显示答案与解析。</p>
+        {% endif %}
+        {% if result.ok and result.exp %}<p class="exp">💡 解析：{{ result.exp }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if q.qtype == 'code' %}
+    <div class="section">
+        <h2>📋 编程题判题</h2>
+        <p class="hint">编程题成绩请在「更多功能 → 我的提交」查看代码与各测试点详情。全部测试点通过才标记 AC，按测试点等分计分。</p>
+        <p><a href="/my_submissions" class="btn-small">查看我的提交 →</a></p>
+    </div>
+    {% else %}
+    <div class="section">
+        <h2>📈 本题我的成绩</h2>
+        <p>作答 {{ times }} 次，正确 {{ cor }} 次，正确率 <b>{{ acc }}%</b></p>
+    </div>
+
+    <div class="section">
+        <h2>🕘 历史作答记录（最近10次）</h2>
+        <table class="q-table small">
+            <tr><th>时间</th><th>我的答案</th><th>结果</th></tr>
+            {% for h in history %}
+            <tr>
+                <td>{{ h.time }}</td>
+                <td>{{ h.user_answer or '未答' }}</td>
+                <td>{% if h.correct %}<span class="ok-text">✅ 正确</span>{% else %}<span class="no-text">❌ 错误</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty">还没有作答记录</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script><script src="/static/subq.js"></script>
+{% if q.qtype == 'code' %}
+<script>
+// CODE_V1：判题状态轮询
+(function(){
+  var box=document.getElementById('judgeStatus');
+  if(!box) return;
+  var sid=box.getAttribute('data-sid');
+  var tries=0;
+  function poll(){
+    if(tries++ > 120) return; // 最多轮询约 2 分钟
+    fetch('/api/submission/'+sid).then(function(r){return r.json();}).then(function(d){
+      if(!d.ok) return;
+      if(d.status==='done'){
+        var v=d.verdict, cls=(v==='AC'?'ok-text':'no-text');
+        box.innerHTML='<b>判题完成：<span class="'+cls+'">'+v+'</span></b> ｜ 得分 '+d.score+' / '+d.full_score+
+          (v==='AC'?' ✅ 本题已 AC':'')+' ｜ <a href="/my_submissions">查看详情 →</a>';
+      }else{
+        box.innerHTML='判题进行中…（'+d.status+'）';
+        setTimeout(poll, 2000);
+      }
+    }).catch(function(){ setTimeout(poll, 3000); });
+  }
+  poll();
+})();
+</script>
+{% endif %}
+</body>
+</html>

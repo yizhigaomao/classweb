@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>题单</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>📚 题单</h1>
+        <a href="/sets/new" class="btn primary">➕ 创建题单</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="tabs">
+        <a href="/sets?tab=official" class="tab {% if tab=='official' %}on{% endif %}">🏛️ 官方题单</a>
+        <a href="/sets?tab=custom" class="tab {% if tab=='custom' %}on{% endif %}">👤 自定义题单</a>
+    </div>
+
+    {% set bo_kind = 'set' %}{% include '_batch_owner.html' %}
+
+    {% if tab == 'official' %}
+    <div class="set-grid">
+        {% for s in official %}
+        <div class="set-card official">
+            <div class="set-head">
+                {% if not ctx_locked %}<input type="checkbox" class="bochk" value="{{ s.id }}">{% endif %}
+                <span class="tag official-tag">官方</span>
+                <a href="/set/{{ s.id }}" class="set-name">{{ s.name }}</a>
+            </div>
+            <p class="set-desc">{{ s.description or '暂无说明' }}</p>
+            <div class="set-foot">
+                <span>{{ s.qcnt }} 题</span>
+                <span>{{ s.owner_name }}</span>
+            </div>
+            <div class="set-ops">
+                <a href="/set/{{ s.id }}/exam" class="btn-small primary">开始刷题</a>
+                {% if current_user.can_review %}
+                    <a href="/set/{{ s.id }}/add_question" class="btn-small">加题</a>
+                    <a href="/set/{{ s.id }}/delete" class="btn-small reject" onclick="return confirm('删除该题单？')">删除</a>
+                {% endif %}
+                {% if current_user.is_admin %}
+                <form method="POST" action="/set/{{ s.id }}/official" style="display:inline"
+                      onsubmit="return confirm('确定取消官方题单？')">
+                    <button type="submit" class="btn-small reject">🏛️ 取消官方</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <p class="empty">还没有官方题单，快去创建一个吧</p>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="set-grid">
+        {% for s in custom %}
+        <div class="set-card">
+            <div class="set-head">
+                {% if not ctx_locked %}<input type="checkbox" class="bochk" value="{{ s.id }}">{% endif %}
+                <a href="/set/{{ s.id }}" class="set-name">{{ s.name }}</a>
+            </div>
+            <p class="set-desc">{{ s.description or '暂无说明' }}</p>
+            <div class="set-foot">
+                <span>{{ s.qcnt }} 题</span>
+                <span>创建者：{{ s.owner_name }}</span>
+            </div>
+            <div class="set-ops">
+                <a href="/set/{{ s.id }}/exam" class="btn-small primary">开始刷题</a>
+                {% if s.owner_id == current_user.id or current_user.is_admin %}
+                    <a href="/set/{{ s.id }}/add_question" class="btn-small">加题</a>
+                    <a href="/set/{{ s.id }}/delete" class="btn-small reject" onclick="return confirm('删除该题单？')">删除</a>
+                {% endif %}
+                {% if current_user.is_admin %}
+                <form method="POST" action="/set/{{ s.id }}/official" style="display:inline"
+                      onsubmit="return confirm('确定设为官方题单？')">
+                    <button type="submit" class="btn-small primary">⭐ 设为官方</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <p class="empty">还没有自定义题单</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+<script src="/static/batch_owner.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>添加题目</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header"><h1>➕ 添加题目到「{{ ps.name }}」</h1>
+        <a href="/set/{{ ps.id }}" class="btn-small">← 返回题单</a></div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <form method="GET" class="filter-bar">
+        <input name="kw" placeholder="搜索题名/题干" value="{{ kw }}">
+        <button>搜索</button>
+    </form>
+    <table class="q-table">
+        <tr><th class="c-id">ID</th><th>题目名称</th><th class="c-sub">科目</th><th class="c-diff">难度</th><th class="c-act"></th></tr>
+        {% for q in rows %}
+        <tr>
+            <td class="c-id mono">{{ fmt_qid(q.id) }}</td>
+            <td>{{ q.title }}</td>
+            <td><span class="tag subject">{{ q.subject }}</span></td>
+            <td><span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span></td>
+            <td class="c-act">
+                <form method="POST" style="display:inline">
+                    <input type="hidden" name="qid" value="{{ q.id }}">
+                    <button class="btn-small primary">加入</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">没有可添加的题目</td></tr>
+        {% endfor %}
+    </table>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<!-- OWNER_EDIT_V1 --><!-- SPECIAL_JUDGE_V1 --><!-- EDITOR_SUBQ_V1 -->
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>编辑题目与配图 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.pe-wrap{max-width:1000px;margin:0 auto;padding:14px 12px 60px}
+.pe-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e2e8f2;
+  border-radius:12px;padding:12px 14px;margin:12px 0;box-shadow:0 2px 10px rgba(20,40,80,.06)}
+.pe-bar h1{font-size:20px;margin:0 8px 0 0;color:#1a4fa0}
+.pe-bar .grow{flex:1}
+.pe-btn{font-size:13px;padding:7px 11px;border-radius:8px;border:1px solid #ccd6e5;background:#fff;
+  color:#2b3245;cursor:pointer;text-decoration:none;display:inline-block}
+.pe-btn.primary{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.pe-btn.green{background:#0f9d58;color:#fff;border-color:#0f9d58}
+.pe-btn.warn{color:#c0392b}
+.pe-card{background:#fff;border:1px solid #e2e8f2;border-radius:12px;padding:14px;margin:12px 0;
+  box-shadow:0 3px 14px rgba(20,40,80,.06)}
+.pe-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.pe-head b{color:#1a4fa0;font-size:15px}
+.pe-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pe-grid label,.pe-field label{font-size:12px;color:#5b6478;display:block;margin-bottom:2px}
+.pe-grid input,.pe-grid select,.pe-grid textarea,.pe-full,.pe-field textarea,.pe-field select{
+  width:100%;box-sizing:border-box;border:1px solid #d8dfe9;border-radius:7px;
+  padding:6px 8px;font-size:13px;font-family:inherit}
+.pe-full{margin-top:8px;min-height:70px;resize:vertical}
+.pe-field{margin-top:9px}
+.pe-mode{background:#f5f9ff;border:1px solid #d8e6fb;border-radius:9px;padding:9px;margin-top:9px}
+.pe-mode .pe-hint{margin:4px 0 0}
+.pe-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding:9px;border:1px dashed #cdd7e6;
+  border-radius:9px;background:#f7f9fd}
+.pe-img{position:relative;border:1px solid #dbe3ef;border-radius:8px;background:#fff;padding:5px;text-align:center}
+.pe-img img{display:block;max-width:150px;max-height:110px;border-radius:5px}
+.pe-img .pe-no{font-size:11px;color:#8a94a6;margin-top:3px}
+.pe-img .pe-ops{display:flex;gap:3px;justify-content:center;margin-top:4px}
+.pe-img .pe-ops button{font-size:12px;padding:3px 7px;border:1px solid #aebccd;
+  background:#fff!important;color:#2b3245!important;-webkit-text-fill-color:#2b3245!important;
+  border-radius:5px;cursor:pointer;min-width:26px;line-height:1.3}
+.pe-img .pe-ops button:hover{background:#eef4ff!important;border-color:#1a73e8}
+.pe-hint{font-size:12px;color:#8a94a6;margin:8px 0 0}
+@media(max-width:700px){.pe-grid{grid-template-columns:1fr}}
+.pe-subq{background:#f5f9ff;border:1px solid #d8e6fb;border-radius:9px;padding:10px;margin-top:9px}
+.pe-subq-item{border:1px solid #dbe3ef;border-radius:8px;padding:8px;margin:7px 0;background:#fff}
+.pe-subq-row{display:grid;grid-template-columns:1fr 1fr 78px 92px;gap:6px;align-items:end}
+.pe-subq-row label{font-size:12px;color:#5b6478;display:block;margin-bottom:2px}
+.pe-subq-row input,.pe-subq-row select,.pe-subq-row textarea{
+  width:100%;box-sizing:border-box;border:1px solid #d8dfe9;border-radius:6px;
+  padding:6px 7px;font-size:13px;font-family:inherit}
+.pe-subq-row textarea{min-height:44px;resize:vertical}
+.pe-subq-opts{margin-top:7px}
+.pe-subq-opts>label{font-size:12px;color:#5b6478;display:block;margin-bottom:3px}
+.pe-subq-opts-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pe-subq-opts-row label{font-size:11px;color:#5b6478;display:block;margin-bottom:2px}
+.pe-subq-opts-row input{width:100%;box-sizing:border-box;border:1px solid #d8dfe9;border-radius:6px;padding:6px 7px;font-size:12.5px;font-family:inherit}
+.pe-subq-item .pe-head b{font-size:13px}
+.pe-btn.tiny{font-size:11px;padding:3px 7px;border-radius:5px}
+@media(max-width:700px){.pe-subq-row{grid-template-columns:1fr 1fr}.pe-subq-opts-row{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="pe-wrap">
+  <div class="pe-bar">
+    <h1>✏️ 编辑题目与配图</h1>
+    <span class="hint" style="font-size:12.5px">仅出卷者本人或主管理员可编辑 · {{ items|length }} 道题</span>
+    <span class="grow"></span>
+    <a class="pe-btn" href="{{ back }}">← 返回</a>
+    <button class="pe-btn green" type="button" onclick="peSave()">💾 保存全部</button>
+  </div>
+  {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+  <p class="pe-hint">解答题可选 special judge 模式（关键串 / 给分点），填空题可选精确 / 区间 / 关键词组；解析可编辑；每张卡片最下面一行是「其他可接受答案」。</p>
+  <div id="peList"></div>
+  <div class="pe-card">
+    <button class="pe-btn primary" type="button" onclick="peAdd()">＋ 添加题目</button>
+    <button class="pe-btn green" type="button" onclick="peSave()" style="margin-left:8px">💾 保存全部</button>
+  </div>
+  <form method="POST" id="peForm" action="/editor/{{ kind }}/{{ pid }}">
+    <textarea name="problems_json" id="peData" style="display:none"></textarea>
+  </form>
+</div>
+<script>
+var PE_KIND = {{ kind|tojson }}, PE_PID = {{ pid }};
+var QS = {{ items|tojson }};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function iurl(n){return String(n).indexOf('res')===0 && /^res\d+_/.test(n) ? '/uploads/'+n : '/qimg/'+n;}
+function jm(q){var v=parseInt(q.judge_mode||1);return isNaN(v)?1:v;}
+function opt(v,cur,label){return '<option value="'+v+'"'+(String(cur)===String(v)?' selected':'')+'>'+label+'</option>';}
+function peRender(){
+  var box=document.getElementById('peList'),h='';
+  QS.forEach(function(q,i){
+    var imgs=q.images||[], t=q.qtype||'choice', m=jm(q);
+    h+='<div class="pe-card"><div class="pe-head"><b>第 '+(i+1)+' 题</b>'
+      +'<button class="pe-btn" type="button" onclick="peMove('+i+',-1)">↑ 上移</button>'
+      +'<button class="pe-btn" type="button" onclick="peMove('+i+',1)">↓ 下移</button>'
+      +'<button class="pe-btn warn" type="button" onclick="peDel('+i+')">🗑 删除本题</button></div>';
+    h+='<div class="pe-grid">'
+      +'<div><label>题型</label><select data-k="qtype" data-i="'+i+'" onchange="peModeChange()">'
+      +['choice','fill','special','subjective'].map(function(x){return opt(x,t,({choice:'选择题',fill:'填空题',special:'解答题（special judge）',subjective:'主观题'})[x]);}).join('')+'</select></div>'
+      +'<div><label>分值（最多 2 位小数）</label><input type="number" min="0" step="any" data-k="score" data-i="'+i+'" value="'+esc(q.score||0)+'"></div>'
+      +'<div><label>标题</label><input data-k="title" data-i="'+i+'" value="'+esc(q.title)+'"></div>'
+      +'<div><label>标准答案</label><input data-k="answer" data-i="'+i+'" value="'+esc(q.answer)+'"></div>'
+      +'</div>';
+    h+='<textarea class="pe-full" data-k="content" data-i="'+i+'" placeholder="题干（支持 $...$ 公式）">'+esc(q.content)+'</textarea>';
+    h+='<div class="pe-grid" style="margin-top:8px">'
+      +['option_a','option_b','option_c','option_d'].map(function(k,j){return '<div><label>选项 '+('ABCD'[j])+'</label><input data-k="'+k+'" data-i="'+i+'" value="'+esc(q[k])+'"></div>';}).join('')
+      +'</div>';
+    // ---- 题库 special judge 同款判分方式 ----
+    if(t==='fill'){
+      h+='<div class="pe-mode"><label>填空判定方式</label><select data-k="judge_mode" data-i="'+i+'" onchange="peModeChange()">'
+        +opt(1,m,'精确匹配（多个等价答案用 ; 分隔）')+opt(2,m,'数值区间（答案写 -1&lt;x&lt;0）')
+        +opt(3,m,'关键词组（答案写 少|不足&amp;&amp;30）')+'</select>'
+        +'<p class="pe-hint">'+(m===2?'学生填区间内任意数值即算对':m===3?'&amp;&amp; 分组，组内 | 同义，每组都要命中一个':'任一等价写法命中即判对')+'</p></div>';
+    }else if(t==='special'){
+      h+='<div class="pe-mode"><label>解答题判分模式（special judge）</label>'
+        +'<select data-k="judge_mode" data-i="'+i+'" onchange="peModeChange()">'
+        +opt(1,m,'关键串模式：命中任一关键串得满分')
+        +opt(2,m,'给分点模式：逐点给分，满分才算 AC、才加估值')+'</select>';
+      if(m===2){
+        h+='<div class="pe-field"><label>给分点（每行一个：关键串1;关键串2@分值；多个用 § 分隔，绝对值 |x| 直接写）</label>'
+          +'<textarea data-k="rubric" data-i="'+i+'" rows="3" placeholder="床前明月光;疑是地上霜@6\n举头望明月;低头思故乡@4">'+esc(q.rubric||'')+'</textarea></div>'
+          +'<p class="pe-hint">命中该点即给对应分值，总分为各命中点之和（不超过本题分值）；只有全部命中拿满分才算 AC。</p>';
+      }else{
+        h+='<p class="pe-hint">作答中包含任一关键串即判对；关键串写在「标准答案」或最下面的「其他可接受答案」里。</p>';
+      }
+      h+='</div>';
+    }
+    // ---- PARTS_UI_V1：多小问编辑 ----
+    // EDITOR_SUBQ_V1：文本导入的题若答案是一整段 || 且无 parts，自动拆成逐问编辑框
+    // PARTS_OPT_V1：库里 parts 是 JSON 字符串、JSON 接口里是数组，两种都认
+    var parts = Array.isArray(q.parts) ? q.parts : [];
+    if(!parts.length && typeof q.parts==='string' && q.parts.trim()){
+      try{var _pp=JSON.parse(q.parts);if(Array.isArray(_pp))parts=_pp;}catch(_e){}
+    }
+    if(!parts.length && typeof q.answer==='string' && q.answer.indexOf('||')>=0){
+      var _as=q.answer.split('||'), _total=parseFloat(q.score)||_as.length;
+      var _avg=Math.round((_total/_as.length)*100)/100, _sum=0, _ps=[];
+      _as.forEach(function(_a,_idx){
+        var _sc=_idx===_as.length-1?Math.round((_total-_sum)*100)/100:_avg;
+        _sum=Math.round((_sum+_sc)*100)/100;
+        _ps.push({stem:'第'+(_idx+1)+'问',ans:_a.trim(),score:_sc,type:'fill'});
+      });
+      parts=_ps;
+    }
+    // PARTS_OPT_V1：写回 QS，否则 peSubqCollect 看到的是字符串会跳过全部小问编辑
+    if(parts.length && !Array.isArray(q.parts)) q.parts=parts;
+    h+='<div class="pe-subq"><div class="pe-head"><b>小问（一题多问）'
+      +'<span class="hint" style="font-size:12px;font-weight:normal">共 '+parts.length+' 问</span></b>'
+      +'<button class="pe-btn tiny" type="button" onclick="peSubqToggle('+i+')">展开/收起</button></div>'
+      +'<div id="peSubq_'+i+'" style="display:'+(parts.length?'block':'none')+'">';
+    parts.forEach(function(p,j){
+      h+='<div class="pe-subq-item"><div class="pe-head"><b>('+(j+1)+')</b>'
+        +'<button class="pe-btn tiny" type="button" onclick="peSubqMove('+i+','+j+',-1)">↑</button>'
+        +'<button class="pe-btn tiny" type="button" onclick="peSubqMove('+i+','+j+',1)">↓</button>'
+        +'<button class="pe-btn tiny warn" type="button" onclick="peSubqDel('+i+','+j+')">删</button></div>'
+        +'<div class="pe-subq-row">'
+        +'<div><label>小问题干</label><textarea data-pk="stem" data-pi="'+i+'" data-pj="'+j+'" rows="2" placeholder="如：求对称轴">'+esc(p.stem||'')+'</textarea></div>'
+        +'<div><label>小问答案</label><input data-pk="ans" data-pi="'+i+'" data-pj="'+j+'" value="'+esc(p.ans||'')+'" placeholder="本问标准答案"></div>'
+        +'<div><label>分值</label><input type="number" min="0" step="any" data-pk="score" data-pi="'+i+'" data-pj="'+j+'" value="'+esc(p.score==null?1:p.score)+'"></div>'
+        +'<div><label>类型</label><select data-pk="type" data-pi="'+i+'" data-pj="'+j+'" onchange="peSubqTypeChange('+i+','+j+',this.value)">'
+        +opt('fill',p.type||'fill','填空')+opt('choice',p.type,'选择题（独立选项）')+opt('subjective',p.type,'主观')+'</select></div>'
+        +'</div>';
+      // PARTS_OPT_V1：选择题小问各自带 A/B/C/D；没有 opts 时回退题目级选项作为初始值
+      if(String(p.type)==='choice'){
+        var _op=Array.isArray(p.opts)?p.opts:[];
+        if(!_op.length)_op=[q.option_a||'',q.option_b||'',q.option_c||'',q.option_d||''];
+        h+='<div class="pe-subq-opts"><label>本问选项（每题可不同）</label><div class="pe-subq-opts-row">';
+        for(var _k=0;_k<4;_k++){
+          h+='<div><label>'+'ABCD'[_k]+'</label><input data-pk="opt' +_k+ '" data-pi="'+i+'" data-pj="'+j+'" value="'+esc(_op[_k]||'')+'"></div>';
+        }
+        h+='</div></div>';
+      }
+      h+='</div>';
+    });
+    h+='<button class="pe-btn tiny primary" type="button" onclick="peSubqAdd('+i+')">＋ 添加小问</button>'
+      +'<p class="pe-hint">逐问填题干与答案，提交时合并为「答案1||答案2」，按各问分值分别判分（分值最多 2 位小数）；'
+      +'选择题小问可在上方填各自独立的 A~D 选项，做题页按每问自己的选项显示。文本导入的一整段答案已自动拆到各问，请核对每问分值。</p></div></div>';
+    // ---- 解析（可编辑）----
+    h+='<div class="pe-field"><label>解析 / 参考答案说明（可编辑）</label>'
+      +'<textarea data-k="explanation" data-i="'+i+'" rows="2" placeholder="讲解一下（可选）">'+esc(q.explanation||'')+'</textarea></div>';
+    // ---- 解析配图（最多3张）EXP_IMG_V1 ----
+    var eimgs=q.explanation_images||[]; if(!Array.isArray(eimgs)) eimgs=[];
+    h+='<div class="pe-imgs"><span class="pe-hint" style="margin:0">📖 解析配图（最多3张）：</span>';
+    eimgs.forEach(function(n,j){
+      h+='<div class="pe-img"><img src="'+esc(iurl(n))+'" alt="解析图"><div class="pe-no">'+(j+1)+'</div>'
+        +'<div class="pe-ops"><button type="button" onclick="peExpImgDel('+i+','+j+')">删</button></div></div>';
+    });
+    h+='<label class="pe-btn" style="align-self:center">＋ 解析图<input type="file" accept="image/*" style="display:none" onchange="peExpImgUp('+i+',this)"></label></div>';
+    // ---- 配图 ----
+    h+='<div class="pe-imgs"><span class="pe-hint" style="margin:0">🖼 配图（按顺序展示）：</span>';
+    imgs.forEach(function(n,j){
+      h+='<div class="pe-img"><img src="'+esc(iurl(n))+'" alt="配图"><div class="pe-no">'+(j+1)+'</div>'
+        +'<div class="pe-ops"><button type="button" onclick="peImgMove('+i+','+j+',-1)">←</button>'
+        +'<button type="button" onclick="peImgMove('+i+','+j+',1)">→</button>'
+        +'<button type="button" onclick="peImgDel('+i+','+j+')">删</button></div></div>';
+    });
+    h+='<label class="pe-btn" style="align-self:center">＋ 追加配图<input type="file" accept="image/*" style="display:none" onchange="peImgUp('+i+',this)"></label></div>';
+    // ---- 最下面一行：其他可接受答案 ----
+    h+='<div class="pe-field"><label>其他可接受答案（用 || 或 ; 分隔；special 关键串模式下即「其他关键串」）</label>'
+      +'<textarea data-k="alt_answers" data-i="'+i+'" rows="2" placeholder="其他可接受答案（用 || 分隔）">'+esc(q.alt_answers||'')+'</textarea></div>';
+    h+='</div>';
+  });
+  box.innerHTML=h;
+}
+function peCollect(){
+  peSubqCollect();
+  document.querySelectorAll('[data-k]').forEach(function(el){
+    var i=+el.getAttribute('data-i'),k=el.getAttribute('data-k');
+    if(!QS[i])return;
+    if(k==='judge_mode') QS[i][k]=parseInt(el.value)||1;
+    else if(k==='score') QS[i][k]=Math.round((parseFloat(el.value)||0)*100)/100;
+    else QS[i][k]=el.value;
+  });
+}
+function peModeChange(){peCollect();peRender();}
+function peMove(i,d){peCollect();var j=i+d;if(j<0||j>=QS.length)return;
+  var t=QS[i];QS[i]=QS[j];QS[j]=t;peRender();}
+function peDel(i){peCollect();if(!confirm('确定删除第 '+(i+1)+' 题？相关作答会一并清空。'))return;
+  QS.splice(i,1);peRender();}
+function peAdd(){peCollect();QS.push({qtype:'choice',title:'',content:'',option_a:'',option_b:'',
+  option_c:'',option_d:'',answer:'',score:10,alt_answers:'',judge_mode:1,rubric:'',explanation:'',images:[],explanation_images:[],parts:[]});peRender();}
+function peImgDel(i,j){peCollect();QS[i].images.splice(j,1);peRender();}
+// EXP_IMG_V1：解析配图（最多3张，每张≤5MB）
+function peExpImgDel(i,j){peCollect();if(!Array.isArray(QS[i].explanation_images))QS[i].explanation_images=[];
+  QS[i].explanation_images.splice(j,1);peRender();}
+function peExpImgUp(i,el){
+  peCollect();var f=el.files&&el.files[0];if(!f)return;
+  if(!Array.isArray(QS[i].explanation_images))QS[i].explanation_images=[];
+  if(QS[i].explanation_images.length>=3){alert('解析配图最多 3 张');el.value='';return;}
+  if(f.size>5*1024*1024){alert('单张图片不能超过 5MB');el.value='';return;}
+  var fd=new FormData();fd.append('image',f);
+  fetch('/editor/'+PE_KIND+'/'+PE_PID+'/image',{method:'POST',body:fd})
+    .then(function(r){return r.json();}).then(function(j){
+      if(!j.ok){alert(j.msg||'上传失败');el.value='';return;}
+      QS[i].explanation_images.push(j.name);
+      QS[i].explanation_images=QS[i].explanation_images.slice(0,3);
+      el.value='';peRender();
+    }).catch(function(){alert('上传失败');el.value='';});
+}
+function peImgMove(i,j,d){peCollect();var a=QS[i].images,k=j+d;if(k<0||k>=a.length)return;
+  var t=a[j];a[j]=a[k];a[k]=t;peRender();}
+function peImgUp(i,el){
+  peCollect();var f=el.files&&el.files[0];if(!f)return;
+  var fd=new FormData();fd.append('image',f);
+  fetch('/editor/'+PE_KIND+'/'+PE_PID+'/image',{method:'POST',body:fd})
+    .then(function(r){return r.json();}).then(function(j){
+      if(!j.ok){alert(j.msg||'上传失败');return;}
+      QS[i].images=QS[i].images||[];QS[i].images.push(j.name);peRender();
+    }).catch(function(){alert('上传失败');});
+}
+// ---- PARTS_UI_V1：小问编辑 ----
+function peSubqToggle(i){var el=document.getElementById('peSubq_'+i);
+  if(el)el.style.display=(el.style.display==='none'?'block':'none');}
+// PARTS_OPT_V1：类型切到选择题时初始化 opts，并重绘出四个选项输入框
+function peSubqTypeChange(i,j,v){
+  peSubqCollect();
+  if(!QS[i]||!Array.isArray(QS[i].parts)||!QS[i].parts[j])return;
+  var p=QS[i].parts[j];
+  if(v==='choice'&&!Array.isArray(p.opts))p.opts=['','','',''];
+  var cur=p.type;p.type=v;peRender();
+  var el=document.getElementById('peSubq_'+i);if(el)el.style.display='block';
+}
+function peSubqCollect(){
+  document.querySelectorAll('[data-pk]').forEach(function(el){
+    var i=+el.getAttribute('data-pi'),j=+el.getAttribute('data-pj'),k=el.getAttribute('data-pk');
+    if(!QS[i]||!Array.isArray(QS[i].parts)||!QS[i].parts[j])return;
+    // PARTS_OPT_V1：opt0..opt3 收进 opts 数组，其余字段照旧
+    if(k&&k.indexOf('opt')===0&&/^opt[0-3]$/.test(k)){
+      var p=QS[i].parts[j];
+      if(!Array.isArray(p.opts))p.opts=['','','',''];
+      p.opts[+k.slice(3)]=el.value;
+    }else{
+      QS[i].parts[j][k]=(k==='score')?(Math.round((parseFloat(el.value)||0)*100)/100):el.value;
+    }
+  });
+}
+function peSubqAdd(i){peCollect();QS[i].parts=QS[i].parts||[];
+  QS[i].parts.push({stem:'',ans:'',score:1,type:'fill'});peRender();
+  var el=document.getElementById('peSubq_'+i);if(el)el.style.display='block';}
+function peSubqDel(i,j){peCollect();if(!Array.isArray(QS[i].parts))return;
+  QS[i].parts.splice(j,1);peRender();
+  var el=document.getElementById('peSubq_'+i);if(el)el.style.display='block';}
+function peSubqMove(i,j,d){peCollect();var a=QS[i].parts,k=j+d;
+  if(!Array.isArray(a)||k<0||k>=a.length)return;
+  var t=a[j];a[j]=a[k];a[k]=t;peRender();
+  var el=document.getElementById('peSubq_'+i);if(el)el.style.display='block';}
+function peSave(){
+  peCollect();
+  document.getElementById('peData').value=JSON.stringify(QS);
+  document.getElementById('peForm').submit();
+}
+peRender();
+</script>
+<script src="/static/theme.js"></script>
+</body></html>

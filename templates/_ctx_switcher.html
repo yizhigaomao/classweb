@@ -1,0 +1,20 @@
+{# 全局归属切换器：不换页面，只改主站页面显示内容的归属 #}
+{% if current_user.is_authenticated %}
+<form method="POST" action="/set_ctx" class="ctx-sw">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <select name="team" class="ctx-sel" aria-label="归属切换"
+        title="切换归属：决定当前页面显示哪里的资料/题目/讨论"
+        {% if ctx_locked %}disabled{% endif %}
+        onchange="this.form.submit()">
+        <option value="0" {% if ctx_team==0 %}selected{% endif %}>🌐 公共区{% if default_team_set and default_team_id==0 %} ⭐{% endif %}</option>
+        {% for t in ctx_teams %}
+        <option value="{{ t.id }}" {% if ctx_team==t.id %}selected{% endif %}>👥 {{ t.name }}{% if default_team_set and default_team_id==t.id %} ⭐{% endif %}</option>
+        {% endfor %}
+    </select>
+    {% if not ctx_locked %}
+    <label class="ctx-def" title="勾上后切换：以后每次登录都直接进这里（⭐ 标记当前的默认归属）">
+        <input type="checkbox" name="save_default" value="1" onchange="this.form.submit()"> 设为进入默认
+    </label>
+    {% endif %}
+</form>
+{% endif %}

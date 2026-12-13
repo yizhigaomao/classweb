@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📄 错题本打印 - {{ book.name }}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/wrongbook.css">
+{% include '_mathjax.html' %}
+<style>
+@page{size:A4 portrait;margin:0}
+html,body{margin:0;padding:0}
+.wb-print-sheet .wb-box{padding:7mm 5mm}
+.wb-print-sheet .wb-t{font-size:9.5pt}
+.wb-print-sheet .wb-line{font-size:10pt}
+.wb-print-sheet .wb-qtitle{font-size:11pt}
+.wb-print-sheet .wb-qbody{font-size:10pt}
+.wb-print-sheet .wb-opts,.wb-print-sheet .wb-my{font-size:9.5pt}
+</style>
+</head>
+<body class="wb-print">
+{% if not headless %}<div class="no-print" onclick="window.print()">🖨 打印 / 另存为 PDF</div>{% endif %}
+{% for s in sheets %}
+{% set w = s.w %}
+{% set _parts = parts_of(w) if parts_of is defined else [] %}
+{# SUBQ_NO_DUP：拆分后的小问错题，content 里已含「『第N问』+题干」，
+   下方 wb-subq 再输出 p.stem 就成了两遍。这里标记一下，避免重复显示。 #}
+{% set _stem_in_content = ('『第' in (w.content or '')) %}
+<div class="wb-print-sheet">
+  <div class="wb-page">
+    {% if w.is_mastered %}<div class="wb-badge">🎉 已掌握</div>{% endif %}
+    <div class="wb-grid">
+      <div class="wb-l">
+        <div class="wb-box">
+          <div class="wb-t">加入日期 / 复习计划 / 来源</div>
+          <div class="wb-line">来源：<b>{{ w.source or '练习' }}</b></div>
+          <div class="wb-line">日期：<b>{{ (w.added_at or '')[:10] }}</b></div>
+          <div class="wb-line wb-plan-line">复习计划
+            <span class="wb-stars">{% for i in range(1,6) %}{% if wb_stage_stars(w) >= i %}★{% else %}☆{% endif %}{% endfor %}</span>
+            <span class="hint" style="font-size:10px">阶段 {{ w.stage or 0 }}/{{ ebb_total|default(7) }} · 内置同步</span>
+          </div>
+          <div class="wb-line wb-plan-line">掌握程度
+            <span class="wb-stars">{% for i in range(1,6) %}{% if (w.mastery or 0) >= i %}★{% else %}☆{% endif %}{% endfor %}</span>
+            <span class="hint" style="font-size:10px">随网站复习自动更新</span>
+          </div>
+          <div class="wb-line" style="font-size:11px">复习阶段 {{ w.stage or 0 }}/{{ ebb_total|default(7) }}{% if w.next_review %} · 下次 {{ w.next_review }}{% endif %}</div>
+          <div class="wb-line" style="font-size:11px">科目 {{ w.wb_subject or '—' }} ｜ {{ qtypes.get(w.qtype,'题目') }}</div>
+        </div>
+        <div class="wb-box">
+          <div class="wb-t">错因分析 / 知识点总结</div>
+          <div class="wb-line" style="font-size:11px">
+            {% for r in reasons %}{% if r in (w.reason_flags or '').split(',') %}☑ {{ r }}{% else %}☐ {{ r }}{% endif %}　{% endfor %}
+          </div>
+          <div class="wb-line" style="font-size:11px">其他原因：{{ w.reason_other or '' }}</div>
+          <div class="wb-t" style="margin-top:6px">知识点总结</div>
+          <div class="wb-line" style="white-space:pre-wrap">{{ w.knowledge or '' }}</div>
+        </div>
+      </div>
+      <div class="wb-r">
+        <div class="wb-box">
+          <div class="wb-t">题目 &amp; 错解（自动带入）</div>
+          <div class="wb-qtitle">第 {{ s.no }} 题 · {{ w.title or '（无标题）' }}</div>
+          <div class="wb-qbody">
+            {% if _parts %}
+              {% if w.content %}<div class="wb-material">{{ w.content }}</div>{% endif %}
+              {% if not _stem_in_content %}
+              {% for p in _parts %}<div class="wb-subq"><span class="wb-subq-no">({{ loop.index }})</span>{{ p.stem or '' }}</div>{% endfor %}
+              {% endif %}
+            {% else %}{{ w.content or '' }}{% endif %}
+            {% for im in pb_images(w) %}<br><img src="{{ im.url }}" alt="题目配图">{% endfor %}
+          </div>
+          {% if w.option_a or w.option_b or w.option_c or w.option_d %}
+          <div class="wb-opts">A. {{ w.option_a or '—' }}　B. {{ w.option_b or '—' }}<br>C. {{ w.option_c or '—' }}　D. {{ w.option_d or '—' }}</div>
+          {% endif %}
+          <div class="wb-my">❌ 我的错答：
+            {%- set _ua = (w.user_answer or '').split('||') -%}
+            {%- if _parts and _ua|length > 1 -%}
+              {%- for p in _parts %}<span class="wb-subq">({{ loop.index }}) {{ _ua[loop.index0] if loop.index0 < _ua|length else '（未作答）' }}</span>{% endfor -%}
+            {%- else -%}{{ w.user_answer or '（未作答）' }}{%- endif -%}
+          </div>
+        </div>
+        <div class="wb-box">
+          <div class="wb-t">正解 &amp; 同类题型（自己写，不自动填入答案）</div>
+          <div class="wb-line" style="white-space:pre-wrap">{{ w.correct_solution or '' }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="wb-meta">{{ book.name }} · 第 {{ s.no }} 页</div>
+  </div>
+</div>
+{% else %}
+<div class="wb-print-sheet" style="display:flex;align-items:center;justify-content:center;font-size:16pt;color:#999">所选页码没有错题</div>
+{% endfor %}
+{% if not headless %}
+<script>
+// MathJax 是 async CDN：等排版完成（或降级完成）后再唤起打印，避免导出里全是 $...$ 源码
+window.addEventListener('load', function(){
+  var fired = false;
+  function go(){ if(fired) return; fired = true; setTimeout(function(){ try{ window.print(); }catch(e){} }, 220); }
+  try{
+    if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise){
+      window.MathJax.startup.promise.then(go, go);
+    }
+  }catch(e){}
+  setTimeout(go, 4200);   // CDN 不可达 / 本地降级兜底
+});
+</script>
+{% endif %}
+
+<script>
+/* WB_FLOW_V1：打印页改为跨页续排，不再缩字号硬塞；只有非打印场景才用 fit */
+(function(){
+  function fit(){
+    if(document.body.classList.contains('wb-print'))return;
+    var boxes=document.querySelectorAll('.wb-print-sheet .wb-box');
+    for(var i=0;i<boxes.length;i++){
+      var b=boxes[i], f=100, guard=0;
+      b.style.fontSize='100%'; b.classList.remove('wb-tiny');
+      while(b.scrollHeight>b.clientHeight+2 && f>70 && guard++<12){
+        f-=3; b.style.fontSize=f+'%';
+      }
+      if(b.scrollHeight>b.clientHeight+2) b.classList.add('wb-tiny');
+    }
+  }
+  try{
+    if(window.MathJax && window.MathJax.startup && window.MathJax.startup.promise)
+      window.MathJax.startup.promise.then(fit, fit);
+  }catch(e){}
+  window.addEventListener('load', fit);
+  setTimeout(fit, 1200);
+  setTimeout(fit, 4500);
+})();
+</script>
+</body></html>

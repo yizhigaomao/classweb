@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>我的错题本 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.res-tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:4px;padding:1px 7px;font-size:12px;margin-right:5px}
+.res-code{font-family:Consolas,monospace;background:#1f2430;color:#a5f3fc;padding:2px 7px;border-radius:4px;letter-spacing:1px}
+.res-q{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fff}
+.res-q .stem{font-weight:600;margin-bottom:6px}
+.res-q .ans{color:#15803d;font-size:13px;margin-top:6px}
+.res-q .exp{color:#6b7280;font-size:13px;margin-top:3px}
+.res-q .chk{display:block;font-size:14px;margin:3px 0}
+.res-thumb{width:110px;max-height:80px;object-fit:cover;border-radius:6px;border:1px solid #ddd}
+.res-img{max-width:100%;max-height:340px;border-radius:6px;margin:6px 0}
+pre.fmt{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.55}
+.ok{color:#15803d;font-weight:700} .bad{color:#dc2626;font-weight:700}
+</style><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container">
+
+<div class="header"><h1>📕 我的错题本</h1><a class="btn-small" href="/res">← 校本资源</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+<div class="card section">
+  <form method="POST" style="display:flex;gap:8px;align-items:center">
+    <input type="hidden" name="action" value="new">
+    <input name="name" placeholder="新错题本名称，如：物理力学" style="flex:1">
+    <button class="btn-small primary" type="submit">＋ 新建一本</button>
+  </form>
+  <p class="hint">一人可有多本，互不混在一起；可重命名、删除、重练。收藏的是题目快照，原试卷被删除也不影响。</p>
+</div>
+{% for b in books %}
+<div class="card section">
+  <h3>📕 {{ b.name }} <span class="hint">共 {{ b.count }} 题，未掌握 {{ b.undone }} 题</span></h3>
+  <div class="ops">
+    <a class="btn-small" href="/res/book/{{ b.id }}">📋 查看 / 管理</a>
+    <a class="btn-small primary" href="/res/book/{{ b.id }}/redo">🔁 重练未掌握</a>
+    <form method="POST" style="display:inline;margin-left:8px">
+      <input type="hidden" name="action" value="rename"><input type="hidden" name="bid" value="{{ b.id }}">
+      <input name="name" value="{{ b.name }}" style="width:140px"><button class="btn-small">✏️ 重命名</button>
+    </form>
+    <form method="POST" style="display:inline" onsubmit="return confirm('删除这本错题本及其全部题目？')">
+      <input type="hidden" name="action" value="delete"><input type="hidden" name="bid" value="{{ b.id }}">
+      <button class="btn-small">🗑 删除</button>
+    </form>
+  </div>
+</div>
+{% else %}<div class="card section"><p class="empty">还没有错题本，上面新建一个吧</p></div>{% endfor %}
+</div>
+{% include '_mathjax.html' %}<script src="/static/theme.js"></script></body></html>

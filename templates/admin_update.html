@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>远程更新</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>⬆️ 远程更新</h1></div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <h3>当前信息</h3>
+        <table class="q-table small">
+            <tr><th>当前版本</th><td><b>{{ version }}</b></td></tr>
+            <tr><th>运行目录</th><td class="hint">{{ base_dir }}</td></tr>
+            <tr><th>二级密码</th><td>{% if pwd_ready %}✅ 已设置（{{ pwd_at }}）{% else %}<span class="error">未设置 —— 请先设置，否则无法更新</span>{% endif %}</td></tr>
+            <tr><th>单包上限</th><td>{{ max_mb }} MB</td></tr>
+        </table>
+    </div>
+
+    <div class="card section" id="pwd">
+        <h3>🔑 二级密码</h3>
+        <p class="hint">远程更新会用新包覆盖运行目录里的代码，属于高危操作，因此需要单独的二级密码（与登录密码不同）。</p>
+        <form method="POST" action="/admin/update/pwd" style="margin-top:10px">
+            {% if pwd_ready %}
+            <div class="filter-bar">
+                <input type="password" name="old" placeholder="原二级密码" autocomplete="off">
+                <input type="password" name="new" placeholder="新二级密码（至少6位）" autocomplete="off">
+                <input type="password" name="new2" placeholder="再输入一次" autocomplete="off">
+                <button class="btn" type="submit">修改二级密码</button>
+            </div>
+            {% else %}
+            <div class="filter-bar">
+                <input type="password" name="new" placeholder="设置二级密码（至少6位）" autocomplete="off">
+                <input type="password" name="new2" placeholder="再输入一次" autocomplete="off">
+                <button class="btn" type="submit">设置二级密码</button>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="card section" id="apply">
+        <h3>📦 上传更新包</h3>
+        <p class="hint">
+            上传一个 <b>.zip</b> 源码包，服务端会下载、解压并覆盖到运行目录。
+            包里需直接包含 <code>app.py</code>（或只套一层文件夹）。
+            <b>database.db、uploads/、backups/ 永远不会被覆盖</b>。
+        </p>
+        <form method="POST" action="/admin/update/apply" enctype="multipart/form-data" style="margin-top:10px">
+            <div class="filter-bar">
+                <input type="file" name="pkg" accept=".zip">
+                <input type="password" name="pwd" placeholder="输入二级密码确认" autocomplete="off">
+            </div>
+            <div style="margin-top:10px">
+                <label><input type="checkbox" name="restart" value="1" checked> 更新完成后自动重启服务端（推荐）</label>
+            </div>
+            <div style="margin-top:10px">
+                <button class="btn" type="submit" onclick="return confirm('确定要用这个包覆盖当前代码吗？旧代码会自动备份到 backups/ 目录。')">开始更新</button>
+            </div>
+        </form>
+        <p class="hint" style="margin-top:10px">不勾选重启时，代码虽然已替换，但仍需手动重启才会生效。</p>
+    </div>
+
+    <div class="card section" id="notice">
+        <h3>📢 更新公告</h3>
+        <p class="hint">公告内容来自项目根目录的 <b>update_notes.md</b>。文件内容变化（含每次应用更新包）后，所有用户下次进入网站会自动看到一次，点「我知道了」后不再重复弹出。</p>
+        <p class="hint">当前最新：<b>{{ notice_summary }}</b></p>
+        <form method="POST" action="/admin/update_notice/append" style="margin-top:10px">
+            <div class="filter-bar">
+                <input name="title" placeholder="版本号 / 标题，如 v2026.11.15-02" style="min-width:240px">
+            </div>
+            <textarea name="content" rows="4" placeholder="本次更新内容，一行一条，例如：&#10;- 修复错题本配图&#10;- 优化导航栏" style="width:100%;margin-top:8px"></textarea>
+            <div style="margin-top:8px"><button class="btn" type="submit">追加一条更新日志</button></div>
+        </form>
+        <p class="hint" style="margin-top:8px">追加后所有用户下次进入网站会看到一次；仅主管理员可操作。</p>
+    </div>
+
+    <div class="card section" id="restart">
+        <h3>🔄 重启服务端</h3>
+        <p class="hint">
+            改完模板 / 补丁脚本后，需要重启才会生效。点击后会调用项目根目录的
+            <b>start.bat</b> 重新拉起 waitress 服务端，约 10 秒后自动恢复；
+            期间在线同学会短暂断线。只重启服务，不覆盖任何代码或数据。
+        </p>
+        <form method="POST" action="/admin/restart" style="margin-top:10px"
+              onsubmit="return confirm('确定重启服务端？所有在线同学会短暂断线，约 10 秒后恢复。')">
+            <button class="btn" type="submit">🔄 立即重启服务端</button>
+        </form>
+        <p class="hint" style="margin-top:8px">仅主管理员可见；60 秒内只能触发一次。若自动重启失败，请手动双击 start.bat。</p>
+    </div>
+
+    <div class="card section" id="logs">
+        <h3>🕘 更新记录</h3>
+        {% if logs %}
+        <table class="q-table small">
+            <tr><th>时间</th><th>操作人</th><th>文件</th><th>大小</th><th>写入</th><th>重启</th><th>备注</th></tr>
+            {% for l in logs %}
+            <tr>
+                <td>{{ l.ts }}</td>
+                <td>{{ l.admin_name }}</td>
+                <td>{{ l.filename }}</td>
+                <td>{{ '%.1f'|format(l.size/1048576.0) }} MB</td>
+                <td>{{ l.files }}</td>
+                <td>{% if l.restarted %}✅{% else %}—{% endif %}</td>
+                <td class="hint">{{ l.note }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p class="hint">还没有更新记录。</p>
+        {% endif %}
+    </div>
+</div>
+</body>
+</html>

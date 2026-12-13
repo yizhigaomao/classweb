@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>私信</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.msg-list{max-width:760px;margin:18px auto}
+.msg-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #eee;text-decoration:none;color:inherit}
+.msg-item:hover{background:#f7f9fc}
+.msg-avatar{width:40px;height:40px;border-radius:50%;background:#e3f2fd;color:#1565c0;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.msg-main{flex:1;min-width:0}
+.msg-name{font-weight:600;font-size:15px}
+.msg-last{font-size:13px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.msg-at{font-size:12px;color:#aaa;flex-shrink:0}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container msg-list">
+    <div class="header">
+        <h1>✉️ 私信</h1>
+        <div class="ops"><a href="/messages" class="btn-small">刷新</a></div>
+    </div>
+    <p class="hint">与站内其他用户一对一沟通，消息保留 {{ 7 }} 天，到期自动清理。临时成员不可使用私信。</p>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <div class="card section" style="padding:0">
+        {% for s in sessions %}
+        <a class="msg-item" href="/messages/{{ s.peer_id }}">
+            <span class="msg-avatar">{{ s.peer_name[:1] }}</span>
+            <span class="msg-main">
+                <span class="msg-name">{{ s.peer_name }}</span>
+                <span class="msg-last">{% if s.last_mine %}我：{% endif %}{{ s.last }}</span>
+            </span>
+            <span class="msg-at">{{ s.last_at }}</span>
+        </a>
+        {% else %}
+        <p class="empty" style="padding:24px">还没有私信。进入某位用户的个人主页即可发起私信。</p>
+        {% endfor %}
+    </div>
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

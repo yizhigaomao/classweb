@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ t.name }} - 团队</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.tile{flex:1;min-width:110px;border:1px solid #e0e0e0;border-radius:8px;padding:12px;text-align:center;background:#fafafa;text-decoration:none;color:inherit}
+.tile b{display:block;font-size:22px;color:#1e88e5}
+.notice{background:#fff8e1;border-left:4px solid #ffa000;padding:10px 14px;margin:10px 0;white-space:pre-wrap}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header">
+<h1>👥 {{ t.name }}
+{% if role == 'owner' %}<span class="tag" style="background:#e3f2fd;color:#1565c0">创建者</span>
+{% elif role == 'admin' %}<span class="tag" style="background:#f3e5f5;color:#6a1b9a">团队管理员</span>{% endif %}
+{% if current_user.is_admin and role != 'owner' %}<span class="tag" style="background:#fce4ec;color:#c2185b">主管理员查看</span>{% endif %}
+</h1>
+<a href="/teams" class="btn-small">← 团队列表</a>
+{% if role != 'owner' %}
+<form method="POST" action="/team/{{ tid }}/leave" style="display:inline"
+onsubmit="return confirm('退出该团队？')"><button class="btn-small">退出团队</button></form>
+{% endif %}
+</div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+{% if t.description %}<div class="card section">{{ t.description }}</div>{% endif %}
+
+{% if t.notice %}<div class="notice">📢 {{ t.notice }}</div>{% endif %}
+
+<div class="tiles">
+<a class="tile" href="/team/{{ tid }}/files"><b>{{ f_cnt }}</b>内部资料</a>
+<a class="tile" href="/team/{{ tid }}/questions"><b>{{ q_cnt }}</b>内部题目</a>
+<a class="tile" href="/team/{{ tid }}/papers"><b>{{ p_cnt }}</b>内部测试</a>
+<a class="tile" href="/team/{{ tid }}/sets"><b>{{ s_cnt }}</b>内部题单</a>
+<a class="tile" href="/team/{{ tid }}/forum"><b>{{ post_cnt }}</b>内部讨论</a>
+<a class="tile" href="/team/{{ tid }}/htmls"><b>{{ h_cnt }}</b>内部作品</a>
+</div>
+
+<div class="ops" style="margin:10px 0">
+<a class="btn-small primary" href="/team/{{ tid }}/forum/new">✍️ 发内部帖</a>
+<a class="btn-small" href="/team/{{ tid }}/members">👥 成员（{{ members|length }}）</a>
+{% if can_manage %}<a class="btn-small" href="/team/{{ tid }}/requests">📨 加入申请（{{ pend_cnt }}）</a>{% endif %}
+{% if can_manage %}<a class="btn-small" href="/team/{{ tid }}/guests">🎫 临时成员</a>{% endif %}
+</div>
+
+{% if can_manage %}
+<div class="card section">
+<h3>⚙️ 团队管理</h3>
+<p class="hint">团队管理员 {{ admin_cnt }} / {{ max_admins }} 人</p>
+<form method="POST" action="/team/{{ tid }}/notice" style="margin-bottom:8px">
+<p><b>团队公告</b><br><textarea name="notice" rows="3" class="answer-input" placeholder="公告会显示在团队主页顶部，留空则清除">{{ t.notice }}</textarea></p>
+<button class="btn-small">更新公告</button>
+</form>
+{% if is_owner %}
+<form method="POST" action="/team/{{ tid }}/disband" onsubmit="return confirm('确定解散「{{ t.name }}」？\n团队内容会转为公开，不会删除。')">
+<button class="btn-small" style="background:#e53935;color:#fff">🗑️ 解散团队</button>
+</form>
+{% else %}<p class="hint">仅创建者或主管理员可解散团队</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card section">
+<h3>👥 成员（{{ members|length }}）</h3>
+<p class="hint">
+{% for m in members %}{{ m.uname }}{% if m.role=='owner' %}（创建者）{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}
+</p>
+</div>
+
+<div class="card section">
+<h3>💬 最近讨论</h3>
+{% if recent_posts %}
+{% for p in recent_posts %}
+<div class="card" style="margin:6px 0;padding:8px">
+<a href="/post/{{ p.id }}"><b>{{ p.title }}</b></a>
+<span class="hint">by {{ p.author_name }} ｜ {{ p.created_at }}</span>
+</div>
+{% else %}
+<p class="empty">还没有内部讨论</p>
+{% endfor %}
+{% endif %}
+</div>
+</div>
+</body></html>

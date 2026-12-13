@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>发布 HTML 作品</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="wrap">
+<div class="header"><h1>➕ 发布 HTML 作品</h1><a class="btn-small" href="/htmls">← 返回列表</a></div>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for m in messages %}<p class="error">{{ m }}</p>{% endfor %}{% endif %}{% endwith %}
+<form method="POST" class="card">
+<label class="field"><span>标题 <i>*</i></span><input name="title" placeholder="如：抛物线演示" required></label>
+<label class="field"><span>HTML 内容 <i>*</i></span>
+<textarea name="content" rows="18" placeholder="可直接粘贴完整 HTML（含 <style> 与 <script>）" required></textarea></label>
+{% if fixed_team %}<p class="hint">🔒 将发布到本团队，仅成员可见</p>{% endif %}
+<label class="field" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+  <input type="checkbox" name="shared_store" value="1" style="width:auto">
+  <span>所有人共用一份存档</span>
+</label>
+<p class="hint">☑️ 勾选：所有账号读写同一份数据（适合一台电脑多人轮流登录、或共用进度的小游戏）。<br>
+☐ 不勾（默认）：每人各自一份存档，互不影响。</p>
+<label class="field" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+  <input type="checkbox" name="live_sync" value="1" id="liveChk" style="width:auto">
+  <span>⚡ 开启实时联机（SSE）</span>
+</label>
+<p class="hint" id="liveHint">☑️ 勾选：本作品的存档变化会实时推送给其他在线同学，可配合「共享存档」做多人联机小游戏。<br>
+☐ 不勾（默认）：不建立长连接，纯单机存档，不占服务器线程。<br>
+<span class="warn">提示：实时联机通常需要同时勾选上面的「共享存档」，否则每人各存各的、同步无意义。</span></p>
+<script>
+(function(){
+  var live=document.getElementById('liveChk'), sh=document.querySelector('input[name=shared_store]');
+  function sync(){ if(!live||!sh) return;
+    if(live.checked && !sh.checked){ /* 允许，仅提示 */ } }
+  if(live&&sh){ live.addEventListener('change',sync); sh.addEventListener('change',sync); }
+})();
+</script>
+<button type="submit">发布</button>
+</form>
+<p class="hint">安全提示：作品在 sandbox iframe 中渲染，无法访问本站 Cookie、无法跳转到顶层页面。</p>
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

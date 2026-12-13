@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>团队专栏</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:6px}
+.col-card{background:var(--card,#fff);border-radius:12px;padding:16px 18px;box-shadow:0 2px 10px rgba(0,0,0,.07);border-left:4px solid #f0a020;transition:transform .15s,box-shadow .15s}
+.col-card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.col-card h3{margin:0 0 6px;font-size:17px}
+.col-card h3 a{color:#8a5a24;text-decoration:none}
+.col-card h3 a:hover{color:#c2410c}
+.col-intro{color:#666;font-size:13px;line-height:1.6;margin:6px 0 10px;min-height:34px}
+.col-meta{font-size:12px;color:#999;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.mode-tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;background:#fff4e0;color:#a2601b;border:1px solid #f3d9a8}
+.mode-tag.m-member{background:#e6f7ea;color:#2d7a45;border-color:#bfe5c8}
+.mode-tag.m-specific{background:#e8f0fe;color:#3a5fa8;border-color:#c7d9f5}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>📰 团队专栏</h1>
+        {% if can_create %}<a href="/columns/new" class="btn primary">➕ 新建专栏</a>{% endif %}
+    </div>
+
+    <p class="muted" style="margin:-4px 0 14px;font-size:13px">
+        {% if tid %}当前归属：<b>👥 {{ ctx_name }}</b>，显示该团队内部的专栏，以及 🌐 公共区专栏（全校可见）。
+        {% else %}当前在 <b>🌐 公共区</b>。这里的专栏全校可见，只有<b>主管理员</b>能创建和发文；团队内部专栏请切换归属查看。{% endif %}
+    </p>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% if cols %}
+    <div class="col-grid">
+        {% for c in cols %}
+        <div class="col-card">
+            <h3><a href="/columns/{{ c.id }}">📰 {{ c.title }}</a></h3>
+            <div class="col-intro">{{ c.intro or '（暂无简介）' }}</div>
+            <div class="col-meta">
+                <span>📝 {{ c.art_cnt }} 篇</span>
+                <span>👤 {{ c.owner_name or '—' }}</span>
+                {% if c.last_at %}<span>🕒 {{ c.last_at[:16] }}</span>{% endif %}
+                <span class="mode-tag m-{{ c.write_mode }}">{% for k,n in write_modes %}{% if k==c.write_mode %}{{ n }}{% endif %}{% endfor %}</span>
+                {% if not c.team_id %}<span class="mode-tag" style="background:#eef2ff;color:#4338ca;border-color:#c7d2fe">🌐 公共区</span>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:36px 20px">
+        <p style="font-size:40px;margin:0">📰</p>
+        <p class="empty" style="margin-top:8px">
+            {% if tid %}这个团队还没有专栏。{% if can_create %}点右上角「新建专栏」开一个吧。{% else %}只有团队创建者或团队管理员可以创建。{% endif %}
+            {% else %}公共区还没有专栏。{% if can_create %}点右上角「新建专栏」开一个吧（你是主管理员）。{% else %}公共区专栏只有主管理员能创建。{% endif %}{% endif %}
+        </p>
+    </div>
+    {% endif %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

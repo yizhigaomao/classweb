@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>比赛审核</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+body{background:#f4f6fa;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;margin:0;padding:20px;color:#243}
+.wrap{max-width:1080px;margin:0 auto}
+.card{background:#fff;border-radius:12px;padding:18px 20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+h1{font-size:22px;margin:0 0 14px}
+h2{font-size:17px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;border-bottom:1px solid #e8ecf2;text-align:left;vertical-align:middle}
+th{background:#f7f9fc;color:#556}
+.hint{color:#889;font-size:12.5px;margin:4px 0 12px}
+.btn-small{padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#2b3245;cursor:pointer;font-size:13px}
+.btn-small.primary{background:#2563eb;color:#fff;border-color:#2563eb}
+input[type=number]{width:80px;padding:5px;border:1px solid #cbd5e1;border-radius:6px}
+.nav a{margin-right:10px;color:#2563eb;text-decoration:none;font-size:13px}
+.empty{color:#99a; padding:18px; text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🏆 比赛审核 · 裁定贡献分</h1>
+    <div class="nav"><a href="/admin">← 题目审核</a><a href="/index">首页</a></div>
+    <p class="hint">非主管理员发布的比赛需先审核题目，由主管理员裁定给出题人增加多少贡献分。主管理员本人不参与估值排名。</p>
+  </div>
+
+  <div class="card">
+    <h2>待审比赛（{{ pending|length }}）</h2>
+    {% if pending %}
+    <table>
+      <tr><th>比赛</th><th>出题人</th><th>题数</th><th>发布时间</th><th style="width:290px">裁定与操作</th></tr>
+      {% for c in pending %}
+      <tr>
+        <td>{{ c.title or ('#' ~ c.id) }}</td>
+        <td>{{ c.uname or ('UID' ~ c.owner_id) }}</td>
+        <td>{{ c.pcnt }}</td>
+        <td>{{ c.created_at }}</td>
+        <td>
+          <form method="POST" action="/admin/contest_review/{{ c.id }}/pass" style="display:inline">
+            <input type="number" name="award_cb" min="0" max="1000" step="1" value="{{ c.award_cb or 0 }}" title="贡献分（原始分，之后按日期衰减）">
+            <button class="btn-small primary">通过并计分</button>
+          </form>
+          <form method="POST" action="/admin/contest_review/{{ c.id }}/reject" style="display:inline"
+                onsubmit="return confirm('驳回并删除该比赛？')">
+            <button class="btn-small">驳回</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<div class="empty">暂无待审比赛</div>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>已裁定（最近 50）</h2>
+    {% if reviewed %}
+    <table>
+      <tr><th>比赛</th><th>出题人</th><th>裁定贡献分</th><th>裁定人</th><th>发布时间</th></tr>
+      {% for c in reviewed %}
+      <tr>
+        <td>{{ c.title or ('#' ~ c.id) }}</td>
+        <td>{{ c.uname or '—' }}</td>
+        <td>{{ c.award_cb }}</td>
+        <td>{{ c.reviewer or '—' }}</td>
+        <td>{{ c.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<div class="empty">暂无已裁定比赛</div>{% endif %}
+  </div>
+</div>
+</body>
+</html>

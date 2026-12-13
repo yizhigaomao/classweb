@@ -1,0 +1,24 @@
+{% macro subq_pick(q, checked_default=False) %}
+{# SELECT_V1：多小问收藏时按小问勾选。
+   勾选框的 data-part 记录序号；同题所有勾选框共用 name="qids_<题号>"。
+   syncSubqPick() 会把勾选结果合并成隐藏字段 name=qids 值「题号:0,2」。 #}
+{% set _ps = parts_of(q) if parts_of is defined else [] %}
+{% if _ps %}
+<div class="subq-pick" data-qid="{{ q.id }}">
+  <div class="subq-pick-head">
+    <label style="font-size:12.5px;cursor:pointer;color:#8a5a00">
+      <input type="checkbox" class="subq-all" data-qid="{{ q.id }}" {% if checked_default %}checked{% endif %}> 本题全部小问
+    </label>
+    <span class="hint" style="font-size:11.5px;color:#a08040">或只挑其中几问：</span>
+  </div>
+  <div class="subq-pick-list">
+    {% for p in _ps %}
+    <label class="subq-pick-item" style="font-size:12px;cursor:pointer">
+      <input type="checkbox" class="subq-one" data-qid="{{ q.id }}" data-idx="{{ loop.index0 }}" {% if checked_default %}checked{% endif %}>
+      第{{ loop.index }}问 {% if p.stem %}<span class="hint" style="font-size:11px">{{ p.stem[:24] }}</span>{% endif %}
+    </label>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endmacro %}

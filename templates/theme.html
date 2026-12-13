@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>装扮</title><link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.hero{border-radius:12px;padding:18px 20px;margin-bottom:18px;
+  background:linear-gradient(135deg,#eef6ff,#d9ebfb);border:1px solid #bcd8ec;}
+.hero h1{margin:0 0 6px;color:#1b4a72;font-size:22px;}
+.hero p{margin:0;color:#4a6d88;font-size:14px;line-height:1.7;}
+.egg-box{margin-top:14px;padding:12px 14px;background:rgba(255,255,255,.72);
+  border-radius:9px;font-size:14px;color:#2f536e;}
+.coin-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;
+  padding:10px 14px;background:linear-gradient(135deg,#fffdf5,#ffeeb8);
+  border:1px solid #e8c98a;border-radius:9px;}
+.coin-num{font-size:22px;font-weight:700;color:#b45309;}
+.motion-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.sw{position:relative;display:inline-block;width:48px;height:26px;flex:none;}
+.sw input{opacity:0;width:0;height:0;}
+.sw i{position:absolute;inset:0;background:#ccc;border-radius:26px;cursor:pointer;transition:.2s;}
+.sw i::before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;
+  background:#fff;border-radius:50%;transition:.2s;}
+.sw input:checked + i{background:#0f9d58;}
+.sw input:checked + i::before{transform:translateX(22px);}
+.log-table{width:100%;border-collapse:collapse;font-size:13px;}
+.wx-row{display:flex;gap:8px;flex-wrap:wrap;}
+.wx-btn{padding:8px 14px;border:1px solid #ddd6c6;background:#fffdf8;border-radius:8px;
+  cursor:pointer;font-size:14px;color:#6b5b45;transition:.15s;}
+.wx-btn:hover{border-color:#d9a441;background:#fff8e7;}
+.wx-btn.on{background:linear-gradient(135deg,#ffe9b8,#ffd98a);border-color:#d9a441;
+  color:#8a4b16;font-weight:600;}
+.log-table td,.log-table th{padding:6px 8px;border-bottom:1px solid #ece8df;text-align:left;}
+.log-table .plus{color:#0f9d58;font-weight:600;}
+.log-table .minus{color:#c2410c;font-weight:600;}
+
+.nav-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.nav-opt{display:flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #e3dccb;
+  border-radius:8px;background:#fffdf8;cursor:pointer;font-size:14px;color:#5b5142;
+  user-select:none;-webkit-user-select:none;transition:.15s;}
+.nav-opt input{width:15px;height:15px;flex:none;cursor:pointer;}
+.nav-opt.off{opacity:.55;text-decoration:line-through;background:#f3f1ec;border-style:dashed;}
+.nav-opt:hover{border-color:#d9a441;}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="hero">
+        <h1>🎨 装扮</h1>
+        <p>切换你已获得的限定主题。主题只影响外观，不影响任何功能与成绩。</p>
+        {% if current_user.is_admin %}
+        <div class="egg-box" style="background:rgba(240,249,255,.9);border:1px dashed #8fb8d8">
+            👑 你是主管理员，已自动解锁<b>全部主题</b>（共 {{ cards|length }} 款），无需用学币购买。
+        </div>
+        {% endif %}
+        <div class="coin-bar">
+            <span style="font-size:24px">🪙</span>
+            <span>我的学币</span><span class="coin-num">{{ coins }}</span>
+            <span class="hint">参加比赛、刷官方题单、做试卷都能赚学币</span>
+        </div>
+        <div class="egg-box">
+            {% if egg_got %}
+                ❄️ 冬日来信：已收到，<b>冬日限定</b> 已收入囊中。
+            {% elif egg %}
+                ✉️ 你有一封未读的来信 —— 去右下角点开那封信看看吧（{{ egg_deadline }} 前有效）。
+            {% else %}
+                ❄️ 冬日来信活动已于 {{ egg_deadline }} 结束，限定主题暂未开放其他获取方式。
+            {% endif %}
+        </div>
+    </div>
+
+
+    <div class="section card" id="navCustom">
+        <h2>🧭 自定义导航栏</h2>
+        <p class="hint" style="margin:0 0 8px">
+            <b>勾选＝显示，取消勾选＝从导航栏隐藏。</b>只影响你自己账号的显示，不影响功能与权限；
+            知道网址照样能进，成绩、数据一律不变。设置按账号保存，换设备登录自动带上。
+        </p>
+        <p class="hint" style="margin:0 0 10px">
+            🎨 装扮、我的主页、退出、站点标志、归属切换器、更多功能始终保留，随时可以回来改回去。
+            HTML、专栏、出题等其余入口已收进顶部「更多功能」页，不再单独占导航栏。
+        </p>
+        {% for g in nav_groups %}
+        <div style="margin-top:10px">
+            <b style="font-size:13px;color:#8a6a3a">{{ g }}</b>
+            <div class="nav-opts">
+                {% for it in nav_items if it.group == g %}
+                <label class="nav-opt">
+                    <input type="checkbox" data-nav="{{ it.key }}" {% if it.key not in nav_hidden %}checked{% endif %}>
+                    <span>{{ it.icon }} {{ it.name }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+        <div style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button class="btn-small" id="navSave" type="button">💾 保存并刷新</button>
+            <button class="btn-small" id="navAll" type="button">🧹 全部显示</button>
+            <span id="navMsg" class="hint"></span>
+        </div>
+    </div>
+
+    <div class="section card">
+        <h2>动态特效</h2>
+        <div class="motion-row">
+            <label class="sw" title="关闭后所有主题都不再播放飘落、雪花、流星等动态效果">
+                <input type="checkbox" id="motionSw" {% if motion %}checked{% endif %}>
+                <i></i>
+            </label>
+            <div>
+                <b id="motionTxt">{% if motion %}已开启{% else %}已关闭{% endif %}</b>
+                <p class="hint" style="margin:2px 0 0">
+                    对所有主题生效。关掉后只保留静态背景，飘雪、落叶、流星、萤火虫、流云等一律停止，
+                    低配设备或上课时更省电、不晃眼。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="section card">
+        <h2>归属切换器</h2>
+        <div class="motion-row">
+            <label class="sw" title="开启后隐藏右上角归属切换器，各页面混合显示你加入的所有团队资源">
+                <input type="checkbox" id="ctxMergeSw" {% if ctx_merge %}checked{% endif %}>
+                <i></i>
+            </label>
+            <div>
+                <b id="ctxMergeTxt">{% if ctx_merge %}已开启混合显示{% else %}已关闭（使用归属切换器）{% endif %}</b>
+                <p class="hint" style="margin:2px 0 0">
+                    开启后右上角归属切换器将隐藏，主页 / 题库 / 试卷 / 题单 / 讨论 / 资源等页面会把你<b>加入的所有团队</b>与公共区资源<b>混在一起显示</b>，不再按单一归属过滤。
+                    此时新发布的内容仍自动归到你最早加入的团队（可在发布表单里另选）。按账号保存，换设备登录自动带上。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="section card">
+        <h2>🧭 导航栏布局</h2>
+        <p class="hint" style="margin:0 0 10px">
+            顶部横栏适合大屏；左侧竖栏把导航收到屏幕左边，默认只显示图标一小条，点一下展开显示文字，再点收起。按账号保存。
+        </p>
+        <div class="wx-row">
+            <button class="wx-btn {% if nav_layout != 'vertical' %}on{% endif %}" data-layout="horizontal">▬ 顶部横栏</button>
+            <button class="wx-btn {% if nav_layout == 'vertical' %}on{% endif %}" data-layout="vertical">▥ 左侧竖栏</button>
+        </div>
+    </div>
+
+    <div class="section card">
+        <h2>天气特效</h2>
+        <p class="hint" style="margin:0 0 10px">
+            默认跟随你所在地区的实际天气（先问浏览器定位授权，不同意就按网络 IP 判断）。
+            所有主题都会联动 —— 冬日漫天大雪、星夜飘雪、森林落雨、雪山加大雪量等。
+        </p>
+        <div class="wx-row">
+            <button class="wx-btn {% if not weather %}on{% endif %}" data-w="">⛅ 跟随实际天气</button>
+            <button class="wx-btn {% if weather == 'rain' %}on{% endif %}" data-w="rain">🌧️ 下雨</button>
+            <button class="wx-btn {% if weather == 'snow' %}on{% endif %}" data-w="snow">❄️ 下雪</button>
+            <button class="wx-btn {% if weather == 'clear' %}on{% endif %}" data-w="clear">☀️ 晴天</button>
+        </div>
+        <p class="hint" style="margin:10px 0 0">
+            {% if weather %}
+                当前：<b>已手动设置为「{{ {'rain':'下雨','snow':'下雪','clear':'晴天'}.get(weather, weather) }}」</b>，不依赖网络。
+            {% else %}
+                当前：跟随实际天气。若校园网拦了天气接口，页面右下角会提示获取失败，届时可改成手动。
+            {% endif %}
+        </p>
+    </div>
+
+    <div class="section card">
+        <h2>我的主题</h2>
+        <div class="theme-grid">
+            {% for c in cards %}
+            <div class="theme-card {% if not c.got %}locked{% endif %}{% if c.active %} is-active{% endif %}">
+                <div class="theme-prev {{ c.prev }}">{% if c.prev == 'default' %}📘{% endif %}</div>
+                <h4>{{ c.name }}</h4>
+                <p class="hint" style="margin:0 0 4px">{{ c.desc }}</p>
+                {% if c.fx %}<p class="hint" style="margin:0 0 6px;font-size:12px">✨ {{ c.fx }}</p>{% endif %}
+                {% if c.got %}
+                    {% if c.active %}
+                        <span class="tag-on">使用中</span>
+                    {% else %}
+                        <form method="post" action="/api/theme/select"
+                              onsubmit="return applyTheme(this);">
+                            <input type="hidden" name="key" value="{{ c.key }}">
+                            <button class="btn-small" type="submit">启用</button>
+                        </form>
+                    {% endif %}
+                {% elif c.buyable %}
+                    <button class="btn-small buy-btn" data-key="{{ c.key }}" data-price="{{ c.price }}"
+                        {% if not c.afford %}disabled title="学币不足"{% endif %}>
+                        🪙 {{ c.price }} 购买{% if not c.afford %}（还差 {{ c.price - coins }}）{% endif %}
+                    </button>
+                {% else %}
+                    <p class="how">🔒 获取方式：{{ c.how }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <p class="hint" style="margin-top:14px">
+            提示：主题按账号保存，换设备登录同一账号会自动带上。所有主题都会按天气联动 ——
+            下雨出雨丝、天冷出飘雪、晴天只留各自的常态特效（落叶、飞鸟、萤火虫等）。
+            天气先问浏览器定位授权，不同意就按网络 IP 判断；拿不到会在右下角提示，可改成手动设置。
+        </p>
+    </div>
+
+    <div class="section card">
+        <h2>学币明细</h2>
+        {% if logs %}
+        <table class="log-table">
+            <tr><th>时间</th><th>事由</th><th style="text-align:right">变动</th></tr>
+            {% for l in logs %}
+            <tr>
+                <td>{{ l.created_at }}</td>
+                <td>{{ l.reason }}</td>
+                <td style="text-align:right" class="{% if l.amount >= 0 %}plus{% else %}minus{% endif %}">
+                    {% if l.amount >= 0 %}+{% endif %}{{ l.amount }}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p class="hint">还没有学币记录。去参加比赛、刷官方题单或做一份试卷试试。</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function applyTheme(f){
+  var key = f.querySelector('input[name=key]').value;
+  var fd = new FormData(f);
+  fetch('/api/theme/select', {method:'POST', body:fd})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if (j && j.ok){
+        try{ localStorage.setItem('cw_theme_cache', j.theme); }catch(e){}
+        location.reload();
+      } else {
+        alert((j && j.msg) || '切换失败');
+      }
+    });
+  return false;
+}
+
+/* 购买主题 */
+document.querySelectorAll('.buy-btn').forEach(function(b){
+  b.onclick = function(){
+    if (b.disabled) return;
+    if (!confirm('花费 ' + b.dataset.price + ' 学币购买这个主题？')) return;
+    b.disabled = true;
+    var fd = new FormData(); fd.append('key', b.dataset.key);
+    fetch('/api/theme/buy', {method:'POST', body:fd})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if (j && j.ok){ location.reload(); }
+        else { alert((j && j.msg) || '购买失败'); b.disabled = false; }
+      })
+      .catch(function(){ alert('网络错误'); b.disabled = false; });
+  };
+});
+
+/* 天气手动覆盖 */
+document.querySelectorAll('.wx-btn').forEach(function(b){
+  b.onclick = function(){
+    var fd = new FormData(); fd.append('w', b.dataset.w);
+    fetch('/api/theme/weather', {method:'POST', body:fd})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if (j && j.ok){ location.reload(); }
+        else { alert((j && j.msg) || '设置失败'); }
+      })
+      .catch(function(){ alert('网络错误'); });
+  };
+});
+
+
+/* 导航栏布局：横栏 / 左侧竖栏 */
+document.querySelectorAll('.wx-btn[data-layout]').forEach(function(b){
+  b.onclick = function(){
+    var fd = new FormData(); fd.append('layout', b.dataset.layout);
+    fetch('/api/theme/nav_layout', {method:'POST', body:fd})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if (j && j.ok){ location.reload(); }
+        else { alert((j && j.msg) || '设置失败'); }
+      })
+      .catch(function(){ alert('网络错误'); });
+  };
+});
+
+/* 自定义导航栏 */
+var navBoxes = [].slice.call(document.querySelectorAll('#navCustom input[data-nav]'));
+function syncNavOpt(){
+  navBoxes.forEach(function(b){ b.parentNode.classList.toggle('off', !b.checked); });
+}
+navBoxes.forEach(function(b){ b.onchange = syncNavOpt; });
+syncNavOpt();
+function saveNav(list){
+  var msg = document.getElementById('navMsg');
+  var fd = new FormData(); fd.append('hidden', JSON.stringify(list));
+  msg.textContent = '正在保存…';
+  fetch('/api/theme/nav', {method:'POST', body:fd})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j && j.ok){ location.reload(); }
+      else { msg.textContent = (j && j.msg) || '保存失败'; }
+    })
+    .catch(function(){ msg.textContent = '网络错误'; });
+}
+var nbSave = document.getElementById('navSave');
+if (nbSave) nbSave.onclick = function(){
+  saveNav(navBoxes.filter(function(b){ return !b.checked; })
+                  .map(function(b){ return b.getAttribute('data-nav'); }));
+};
+var nbAll = document.getElementById('navAll');
+if (nbAll) nbAll.onclick = function(){ saveNav([]); };
+
+/* 动态特效总开关 */
+var msw = document.getElementById('motionSw');
+if (msw){
+  msw.onchange = function(){
+    var fd = new FormData(); fd.append('on', msw.checked ? '1' : '0');
+    fetch('/api/theme/motion', {method:'POST', body:fd})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if (j && j.ok){
+          document.getElementById('motionTxt').textContent = j.motion ? '已开启' : '已关闭';
+          location.reload();
+        } else { msw.checked = !msw.checked; }
+      })
+      .catch(function(){ msw.checked = !msw.checked; });
+  };
+}
+
+/* 归属混合模式总开关 */
+var cmsw = document.getElementById('ctxMergeSw');
+if (cmsw){
+  cmsw.onchange = function(){
+    var fd = new FormData(); fd.append('on', cmsw.checked ? '1' : '0');
+    fetch('/api/theme/ctx_merge', {method:'POST', body:fd})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if (j && j.ok){
+          document.getElementById('ctxMergeTxt').textContent = j.ctx_merge ? '已开启混合显示' : '已关闭（使用归属切换器）';
+          location.reload();
+        } else { cmsw.checked = !cmsw.checked; alert((j && j.msg) || '保存失败'); }
+      })
+      .catch(function(){ cmsw.checked = !cmsw.checked; alert('网络错误'); });
+  };
+}
+</script>
+<script src="/static/theme.js"></script>
+</body>
+</html>

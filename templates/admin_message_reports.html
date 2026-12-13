@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>消息举报处理</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>🚩 私信 / 群聊举报</h1>
+        {% if pending %}<span class="tag pending">{{ pending }} 条待处理</span>{% endif %}
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <p class="hint"><a href="/admin/post_reports">→ 文章举报</a></p>
+    {% for r in reports %}
+    <div class="card report-item {% if r.status %}done{% endif %}">
+        <div class="meta-row">
+            <b>{% if r.target_type == 'dm' %}✉️ 私信{% else %}🗨️ 团队群聊{% endif %}</b>
+            {% if r.status %}<span class="tag ac">已处理</span>{% else %}<span class="tag pending">待处理</span>{% endif %}
+        </div>
+        <p class="meta-info">发送者：{{ r.sender_name or '（已删除）' }} ｜ 举报人：{{ r.reporter_name }} ｜ 时间：{{ r.created_at }}</p>
+        <div class="answer-box">
+            <p><b>消息内容：</b></p>
+            <pre class="answer-text">{{ r.msg_content or '（消息已被删除）' }}</pre>
+            <p><b>举报原因：</b></p>
+            <pre class="answer-text">{{ r.reason }}</pre>
+        </div>
+        {% if not r.status %}
+        <div class="ops">
+            <a href="/admin/message_report/{{ r.id }}/delete" class="btn-small reject"
+               onclick="return confirm('确定删除该违规消息？')">🗑️ 删除消息</a>
+            <a href="/admin/message_report/{{ r.id }}/dismiss" class="btn-small">✅ 驳回举报</a>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty">暂无私信/群聊举报</p>
+    {% endfor %}
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

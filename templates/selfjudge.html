@@ -1,0 +1,54 @@
+{% from '_exp_images.html' import exp_imgs %}
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>主观题自判 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.sj-card{border-left:4px solid #1565c0}
+.sj-stem{line-height:1.7;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sj-box{background:#f7f9fc;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.6}
+.sj-box b{color:#1565c0}
+.sj-score{width:90px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px}
+</style>
+</head><body>
+{% include '_navbar.html' %}
+<div class="container">
+  <div class="header"><h1>📝 主观题自判</h1>
+    <a href="/index" class="btn-small">← 首页</a></div>
+  {% with m=get_flashed_messages() %}{% for x in m %}<p class="error">{{ x }}</p>{% endfor %}{% endwith %}
+  {% if not rows %}
+  <div class="card section" style="text-align:center;padding:30px">
+    <h2>✅ 全部判完了</h2>
+    <p style="font-size:22px;color:#1565c0">得分 {{ final_score }} / {{ full_score }}</p>
+    <a href="{{ back_url }}" class="btn primary">查看完整报告</a>
+  </div>
+  {% else %}
+  <div class="card" style="background:#fff8e1;border-left:4px solid #f9a825;margin-bottom:12px">
+    <b>还有 {{ rows|length }} 道题待自判。</b>
+    请对照解析和评分标准给自己打分，<b>全部判完才会出总分</b>；中途离开下次可继续。
+  </div>
+  <form method="POST">
+    {% for r in rows %}
+    <div class="card section sj-card">
+      <h3>{{ loop.index }}. {{ r.title or ('第' ~ loop.index ~ '题') }}
+        <span class="hint">（满分 {{ r.full_score }}）</span></h3>
+      <div class="sj-stem">{{ r.content }}</div>
+      <div class="sj-box"><b>我的作答</b><br>{{ r.answer or '（未作答）' }}</div>
+      <div class="sj-box"><b>解析</b><br>{{ r.explanation or '（出题者未填写解析）' }}{{ exp_imgs(exp_img_urls(r)) }}</div>
+      <div class="sj-box"><b>评分标准</b><br>{{ r.grading or '请按题目要求和分值自行评定' }}</div>
+      <p style="margin-top:10px">
+        <label>自评分（0 ~ {{ r.full_score }}）
+          <input class="sj-score" type="number" name="score_{{ r.id }}"
+                 min="0" max="{{ r.full_score }}" step="0.5" required></label>
+        &nbsp;&nbsp;<label>自评理由 <input name="reason_{{ r.id }}" placeholder="选填" style="width:240px"></label>
+      </p>
+    </div>
+    {% endfor %}
+    <p style="text-align:center"><button type="submit" class="btn primary">保存本次自判</button></p>
+  </form>
+  {% endif %}
+</div>
+</body></html>

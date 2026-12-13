@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>全站公告 - 管理</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>📢 全站公告</h1>
+        <a href="/index" class="btn-small">← 返回首页</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <p class="hint">
+            公告会在用户<b>登录进入首页时自动弹出</b>。用户关闭后不再重复弹出；
+            你修改公告内容后，所有人的已读状态会被清空，下次进入会重新看到。
+        </p>
+    </div>
+
+    <div class="card section">
+        <form method="POST">
+            <input type="hidden" name="action" value="save">
+            <label class="field">
+                <span>公告标题</span>
+                <input name="title" placeholder="如：系统维护通知" value="{{ ann.title if ann else '' }}">
+            </label>
+            <label class="field">
+                <span>公告内容 <i>*</i></span>
+                <textarea name="content" rows="6" placeholder="支持换行。可写维护时间、新功能说明、考试安排等">{{ ann.content if ann else '' }}</textarea>
+            </label>
+            <label class="chk">
+                <input type="checkbox" name="enabled" {% if ann and ann.enabled %}checked{% endif %}>
+                <b>启用</b>（勾选后才会弹出）
+            </label>
+            <button class="btn primary">💾 保存公告</button>
+        </form>
+    </div>
+
+    {% if ann %}
+    <div class="card section">
+        <h3>当前状态</h3>
+        <table class="q-table small">
+            <tr><th>项目</th><th>值</th></tr>
+            <tr><td>状态</td><td>{% if ann.enabled %}<span class="tag ac">已启用</span>{% else %}<span class="tag">未启用</span>{% endif %}</td></tr>
+            <tr><td>最近更新</td><td>{{ ann.updated_at }}</td></tr>
+            <tr><td>已读人数</td><td>{{ reads }} 人</td></tr>
+        </table>
+        <form method="POST" style="margin-top:10px" onsubmit="return confirm('确定删除公告？')">
+            <input type="hidden" name="action" value="delete">
+            <button class="btn reject">🗑️ 删除公告</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

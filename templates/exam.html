@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ subject }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>📝 {{ subject }}</h1>
+        <a href="/set/{{ sid }}" class="btn-small">← 返回题单</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <p class="hint">每题可单独提交，提交后立刻显示结果。答错时不会显示答案与解析。</p>
+
+    {% for q in questions %}
+    {% set r = last.get(q.id) %}
+    <div class="question card" id="q{{ q.id }}">
+        <p class="q-text">
+            <b>{{ loop.index }}.</b> {{ fmt_qid(q.id) }}
+            <span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span>
+            <span class="tag">{{ QTYPE.get(q.qtype, '选择题') }}</span>
+            {% if q.title %}<span class="tag subject">{{ q.title }}</span>{% endif %}
+        </p>
+        <p class="q-content">{{ q.question }}</p>
+        {% if q.image %}<img src="/qimg/{{ q.image }}" class="q-img" alt="题干图片">{% endif %}
+
+        <form method="POST" action="/set/{{ sid }}/submit_one">
+            <input type="hidden" name="qid" value="{{ q.id }}">
+            {% if q.qtype == 'choice' %}
+                <label><input type="radio" name="answer" value="A" required> A. {{ q.option_a }}</label>
+                <label><input type="radio" name="answer" value="B"> B. {{ q.option_b }}</label>
+                <label><input type="radio" name="answer" value="C"> C. {{ q.option_c }}</label>
+                <label><input type="radio" name="answer" value="D"> D. {{ q.option_d }}</label>
+            {% elif q.qtype == 'special' %}
+                {% if q.judge_mode == 2 %}
+                <p class="hint">解答题（<b>给分点模式</b>）：按要点逐项给分，满分才算 AC。</p>
+                {% else %}
+                <p class="hint">解答题：作答中包含关键串即判对。</p>
+                {% endif %}
+                <textarea name="answer" rows="3" placeholder="写下你的解答..." required></textarea>
+            {% else %}
+                <input name="answer" placeholder="填写答案（忽略大小写与空格）" required>
+            {% endif %}
+            <button type="submit" class="btn primary">提交本题</button>
+        {% from '_subq_macros.html' import subq_block %}{% if parts_of is defined and parts_of(q) %}{{ subq_block(q, 'answer') }}{% endif %}
+</form>
+
+        {% if r %}
+        <div class="result-box {% if r.correct %}pass{% else %}fail{% endif %}">
+            {% if r.correct %}
+                <b>✅ 正确</b>
+            {% elif r.score and r.full_score and r.full_score > 1 %}
+                <b>🟡 部分正确</b>　得分 <b>{{ r.score }} / {{ r.full_score }}</b>
+                <span class="hint">（满分才算 AC，才会计入估值）</span>
+            {% else %}
+                <b>❌ 错误</b>
+                <span class="hint">再想想～ 答错时不显示答案与解析。</span>
+            {% endif %}
+            <div class="hint">你的答案：{{ r.user_answer or '（空）' }} ｜ {{ r.time }}</div>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty">该题单还没有题目</p>
+    {% endfor %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script><script src="/static/subq.js"></script>
+</body>
+</html>

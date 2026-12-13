@@ -1,0 +1,40 @@
+{# COPY_PERM_V1：文章复制按钮组（含 HTTP 环境降级） #}
+{# 用法：{% include '_copy_buttons.html' %}；依赖 can_copy / show_md / copy_plain / copy_md #}
+{% if can_copy %}
+<span class="copy-box">
+  <button type="button" class="btn-small" id="cpPlainBtn" title="复制正文纯文本">📋 复制正文</button>
+  {% if show_md %}<button type="button" class="btn-small" id="cpMdBtn" title="复制为 Markdown 格式">📄 复制 Markdown</button>{% endif %}
+  <span id="cpTip" class="muted" style="font-size:12px"></span>
+</span>
+<script>
+(function(){
+  var tip=document.getElementById('cpTip');
+  var PLAIN={{ copy_plain|tojson }};
+  var MD={{ copy_md|tojson }};
+  function toast(t){ if(tip){ tip.textContent=t; setTimeout(function(){ if(tip.textContent===t) tip.textContent=''; },1800); } }
+  // 非 HTTPS（cpolar 的 http 地址）下 navigator.clipboard 不可用，降级 execCommand
+  function write(t){
+    if(navigator.clipboard && window.isSecureContext){ return navigator.clipboard.writeText(t); }
+    return new Promise(function(res,rej){
+      var ta=document.createElement('textarea');
+      ta.value=t; ta.setAttribute('readonly','');
+      ta.style.position='fixed'; ta.style.left='-9999px';
+      document.body.appendChild(ta);
+      var ok=false;
+      try{ ta.select(); ok=document.execCommand('copy'); }catch(e){}
+      document.body.removeChild(ta);
+      ok?res():rej(new Error('copy failed'));
+    });
+  }
+  function bind(id, text){
+    var b=document.getElementById(id);
+    if(!b) return;
+    b.addEventListener('click',function(){
+      write(text).then(function(){ toast('已复制'); },function(){ toast('复制失败，请手动选择文本'); });
+    });
+  }
+  bind('cpPlainBtn', PLAIN);
+  {% if show_md %}bind('cpMdBtn', MD);{% endif %}
+})();
+</script>
+{% endif %}

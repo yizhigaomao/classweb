@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>题目管理</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>🗂️ 题目管理</h1>
+        <a href="/admin" class="btn-small">← 审核页</a>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <form method="GET" class="filter-bar">
+        <select name="subject">
+            <option value="">全部科目</option>
+            {% for s in subjects %}<option {% if s.subject==subject %}selected{% endif %}>{{ s.subject }}</option>{% endfor %}
+        </select>
+        <input name="kw" placeholder="搜索题名/题干" value="{{ kw }}">
+        <select name="bank">
+            <option value="">全部</option>
+            <option value="in" {% if bank=='in' %}selected{% endif %}>已在主题库</option>
+            <option value="out" {% if bank=='out' %}selected{% endif %}>未进主题库({{ out_cnt }})</option>
+        </select>
+        <button>搜索</button>
+    </form>
+    <p class="hint">
+        主题库规则：管理员/副管理员发的题自动进入主题库；普通用户自出的题默认<b>不在</b>主题库，
+        需你在此手动「加入」才会对所有人可见。
+        {% if out_cnt %}<b>当前有 {{ out_cnt }} 道待选</b>{% endif %}
+    </p>
+
+    <!-- 批量操作栏 -->
+    <div class="batch-bar">
+        <label class="chk-all"><input type="checkbox" id="chkAll" onchange="toggleAll(this)"> 全选本页</label>
+        <span class="sel-count" id="selCount">已选 0 道</span>
+        <button type="button" class="btn-small" onclick="toggleAll2()">反选</button>
+        <button type="button" class="btn-small" onclick="askBatchBank('add')">📥 批量加入主题库</button>
+        <button type="button" class="btn-small" onclick="askBatchBank('remove')">📤 批量移出主题库</button>
+        <button type="button" class="btn-small" onclick="boAsk('question')">↔️ 批量改归属</button>
+        <button type="button" class="btn-small reject" onclick="askBatchDel()">🗑️ 批量删除</button>
+    </div>
+
+    <table class="q-table">
+        <tr>
+            <th class="c-chk"><input type="checkbox" id="chkHead" onchange="toggleAll(this)"></th>
+            <th class="c-id">编号</th>
+            <th>题目</th>
+            <th class="c-diff">题型</th>
+            <th class="c-diff">难度</th>
+            <th class="c-diff">主题库</th>
+            <th>上传人</th>
+            <th class="c-act">操作</th>
+        </tr>
+        {% for q in rows %}
+        <tr>
+            <td class="c-chk"><input type="checkbox" class="qchk bochk" value="{{ q.id }}" onchange="updCount()"></td>
+            <td class="c-id mono">{{ fmt_qid(q.id) }}</td>
+            <td><a href="/question/{{ q.id }}">{{ q.title }}</a></td>
+            <td><span class="tag qtype-{{ q.qtype }}">{{ QTYPE[q.qtype] }}</span></td>
+            <td><span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span></td>
+            <td>
+                {% if q.in_main_bank %}
+                    <span class="tag ac">✓ 在库</span>
+                {% else %}
+                    <span class="tag">未入</span>
+                {% endif %}
+            </td>
+            <td>{{ q.uploader }}</td>
+            <td class="c-act">
+                {% if q.in_main_bank %}
+                <form method="POST" action="/admin/bank/{{ q.id }}/remove" style="display:inline">
+                    <button type="submit" class="btn-small">移出库</button>
+                </form>
+                {% else %}
+                <form method="POST" action="/admin/bank/{{ q.id }}/add" style="display:inline">
+                    <button type="submit" class="btn-small primary">加入库</button>
+                </form>
+                {% endif %}
+                <button type="button" class="btn-small reject"
+                        onclick="askDel({{ q.id }}, '{{ q.title }}')">删除</button>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty">没有匹配的题目</td></tr>
+        {% endfor %}
+    </table>
+
+    {% set bo_kind = 'question' %}{% set bo_bar = false %}{% include '_batch_owner.html' %}
+
+    <p class="hint">删除题目会同时清除该题目的所有答题记录，并解除比赛中的引用。此操作不可撤销。</p>
+</div>
+
+<!-- 单题删除 -->
+<div id="delMask" class="mask" style="display:none" onclick="hideDel()">
+    <div class="mask-box" onclick="event.stopPropagation()">
+        <h3>删除题目</h3>
+        <p class="hint" id="delTitle"></p>
+        <form method="POST" id="delForm">
+            <input name="reason" placeholder="删除原因（可选，便于留痕）">
+            <div class="mask-ops">
+                <button type="button" onclick="hideDel()">取消</button>
+                <button type="submit" class="primary">确认删除</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 批量删除 -->
+<div id="bdelMask" class="mask" style="display:none" onclick="hideBatchDel()">
+    <div class="mask-box" onclick="event.stopPropagation()">
+        <h3>批量删除题目</h3>
+        <p class="warn-text">即将删除以下 <b id="bdCount">0</b> 道题目：</p>
+        <div class="bd-list" id="bdList"></div>
+        <form method="POST" action="/admin/qdel_batch" id="bdelForm">
+            <input name="reason" placeholder="删除原因（可选，便于留痕）">
+            <div class="mask-ops">
+                <button type="button" onclick="hideBatchDel()">取消</button>
+                <button type="submit" class="primary">确认删除</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function getBoxes(){ return Array.prototype.slice.call(document.querySelectorAll('.qchk')); }
+function updCount(){
+    var n = getBoxes().filter(function(b){ return b.checked; }).length;
+    var el = document.getElementById('selCount');
+    if(el) el.textContent = '已选 ' + n + ' 道';
+    var head = document.getElementById('chkHead');
+    var all = document.getElementById('chkAll');
+    var boxes = getBoxes();
+    var checkedAll = boxes.length > 0 && boxes.every(function(b){ return b.checked; });
+    if(head) head.checked = checkedAll;
+    if(all) all.checked = checkedAll;
+}
+function toggleAll(src){
+    var v = src.checked;
+    getBoxes().forEach(function(b){ b.checked = v; });
+    var other = (src.id === 'chkAll') ? document.getElementById('chkHead') : document.getElementById('chkAll');
+    if(other) other.checked = v;
+    updCount();
+}
+function toggleAll2(){
+    getBoxes().forEach(function(b){ b.checked = !b.checked; });
+    updCount();
+}
+function askDel(id, title){
+    document.getElementById('delForm').action = '/admin/qdel/' + id;
+    document.getElementById('delTitle').textContent = '#' + id + ' — ' + title;
+    document.getElementById('delMask').style.display = 'flex';
+}
+function hideDel(){ document.getElementById('delMask').style.display = 'none'; }
+
+function askBatchDel(){
+    var sel = getBoxes().filter(function(b){ return b.checked; });
+    if(sel.length === 0){ alert('请先勾选要删除的题目'); return; }
+    var form = document.getElementById('bdelForm');
+    // 清掉旧的隐藏域
+    Array.prototype.slice.call(form.querySelectorAll('input[type=hidden]')).forEach(function(n){ n.remove(); });
+    var names = [];
+    sel.forEach(function(b){
+        var h = document.createElement('input');
+        h.type = 'hidden'; h.name = 'qids'; h.value = b.value;
+        form.appendChild(h);
+        var row = b.parentNode.parentNode;
+        var td = row.querySelectorAll('td')[2];
+        names.push(td ? td.textContent.trim() : ('#' + b.value));
+    });
+    document.getElementById('bdCount').textContent = sel.length;
+    var list = document.getElementById('bdList');
+    list.innerHTML = '';
+    names.slice(0, 30).forEach(function(n){
+        var d = document.createElement('div');
+        d.className = 'bd-item';
+        d.textContent = '• ' + n;
+        list.appendChild(d);
+    });
+    if(names.length > 30){
+        var m = document.createElement('div');
+        m.className = 'bd-item';
+        m.textContent = '… 等共 ' + names.length + ' 道';
+        list.appendChild(m);
+    }
+    document.getElementById('bdelMask').style.display = 'flex';
+}
+function hideBatchDel(){ document.getElementById('bdelMask').style.display = 'none'; }
+
+function askBatchBank(act){
+    var sel = getBoxes().filter(function(b){ return b.checked; });
+    if(sel.length === 0){ alert('请先勾选题目'); return; }
+    var f = document.createElement('form');
+    f.method = 'POST'; f.action = '/admin/bank_batch';
+    var a = document.createElement('input');
+    a.type='hidden'; a.name='action'; a.value=act; f.appendChild(a);
+    sel.forEach(function(b){
+        var h = document.createElement('input');
+        h.type='hidden'; h.name='qids'; h.value=b.value; f.appendChild(h);
+    });
+    document.body.appendChild(f); f.submit();
+}
+updCount();
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/batch_owner.js"></script>
+<script src="/static/theme.js"></script></body>
+</html>

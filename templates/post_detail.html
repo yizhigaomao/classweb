@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ p.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.forum-img{max-width:100%;border-radius:8px;margin:8px 0;border:1px solid #eee;display:block}
+.comment-body .forum-img{max-height:320px}
+</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card post-detail">
+        <div class="post-head">
+            {% if p.pinned %}<span class="tag pinned">📌 置顶</span>{% endif %}
+            <h1>{{ p.title }}</h1>
+        </div>
+        <p class="post-meta-line">
+            作者：<a href="/user/{{ p.author_id }}">{{ p.author_name }}</a>
+            ｜ {{ p.created_at }}{% if p.updated_at != p.created_at %}（编辑于 {{ p.updated_at }}）{% endif %}
+            ｜ 👁 {{ p.view_count or 0 }} 次浏览
+        </p>
+        <div class="post-content">{{ content_html }}</div>
+        <div class="post-ops">
+            {% include '_copy_buttons.html' %}
+        {% set owner_kind = 'post' %}{% set owner_id = p.id %}{% set owner_team = p.team_id or 0 %}{% set owner_can = (p.author_id == current_user.id) or current_user.is_admin %}
+            {% include '_owner_ops.html' %}
+            {% if p.author_id == current_user.id %}
+                <a href="/post/{{ p.id }}/edit" class="btn-small">编辑</a>
+                <a href="/post/{{ p.id }}/delete" class="btn-small reject"
+                   onclick="return confirm('确定删除自己的文章？')">删除</a>
+                {% if u_pinned == p.id %}
+                    <a href="/pin_post/{{ p.id }}" class="btn-small warn">取消主页置顶</a>
+                {% else %}
+                    <a href="/pin_post/{{ p.id }}" class="btn-small">📌 主页置顶</a>
+                {% endif %}
+            {% elif not reported %}
+                <button type="button" class="btn-small reject" onclick="showReport()">🚩 举报</button>
+            {% else %}
+                <span class="tag pending">已举报</span>
+            {% endif %}
+            {% if current_user.is_admin %}
+                {% if p.pinned %}
+                    <a href="/admin/post/{{ p.id }}/unpin" class="btn-small">取消置顶</a>
+                {% else %}
+                    <a href="/admin/post/{{ p.id }}/pin" class="btn-small warn">管理员置顶</a>
+                {% endif %}
+                <a href="/admin/post/{{ p.id }}/delete" class="btn-small reject"
+                   onclick="return confirm('确定删除该文章？')">管理员删除</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card section">
+        <h3>💬 评论（{{ comments|length }}）</h3>
+        {% for c in comments %}
+        <div class="comment">
+            <div class="comment-head">
+                <a href="/user/{{ c.author_id }}">{{ c.author_name }}</a>
+                <span class="file-meta">{{ c.created_at }}</span>
+                {% if c.author_id == current_user.id or current_user.is_admin %}
+                    <a href="/comment/{{ c.id }}/delete" class="btn-small reject"
+                       onclick="return confirm('删除该评论？')">删除</a>
+                {% endif %}
+            </div>
+            <div class="comment-body">{{ c.content_html }}</div>
+        </div>
+        {% else %}
+        <p class="empty">还没有评论</p>
+        {% endfor %}
+
+        <form method="POST" enctype="multipart/form-data" class="comment-form">
+            <textarea name="content" rows="3" placeholder="写下你的看法（可留空，仅发图）..."></textarea>
+            <div style="margin:6px 0;font-size:13px;color:#666">附图（可选，最多 5 张，每张 ≤5MB）：<input type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"></div>
+            <button class="btn primary">发表评论</button>
+        </form>
+    </div>
+</div>
+
+<div id="reportMask" class="mask" style="display:none" onclick="hideReport()">
+    <div class="mask-box" onclick="event.stopPropagation()">
+        <h3>举报文章</h3>
+        <p class="hint">{{ p.title }}</p>
+        <form method="POST" action="/post/{{ p.id }}/report">
+            <textarea name="reason" rows="3" placeholder="请说明举报原因" required></textarea>
+            <div class="mask-ops">
+                <button type="button" onclick="hideReport()">取消</button>
+                <button type="submit" class="primary">提交举报</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function showReport(){ document.getElementById('reportMask').style.display='flex'; }
+function hideReport(){ document.getElementById('reportMask').style.display='none'; }
+</script>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

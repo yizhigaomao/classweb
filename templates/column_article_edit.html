@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{% if art %}编辑文章{% else %}写文章{% endif %}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.tip{background:#fff8e8;border:1px solid #f3d9a8;color:#8a5a24;padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.7;margin-bottom:12px}
+.img-list{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.img-list img{max-height:90px;border-radius:6px;border:1px solid #e3e3e3}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header">
+        <h1>{% if art %}✏️ 编辑文章{% else %}✍️ 写文章{% endif %}</h1>
+        <a href="/columns/{{ cid }}" class="btn-small">← 返回《{{ col.title }}》</a>
+    </div>
+
+    <p class="muted" style="margin:-4px 0 14px;font-size:13px">
+        专栏：📰 {{ col.title }} ｜ 🔒 仅「{{ col.team_id and '本团队' or '团队' }}」内部可见
+    </p>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="tip">
+        💡 <b>配图用法</b>：在下方选择图片后提交，图片会自动以 <code>![配图](/uploads/xxx)</code>
+        的形式追加到正文末尾。你可以把它<strong>剪切粘贴到正文任意位置</strong>来控制插图位置，
+        也可以删掉这行不显示。支持一次选多张。
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="card">
+        <label class="field">
+            <span>小标题</span>
+            <input name="title" placeholder="这一条的小标题（可留空）" value="{{ art.title if art else '' }}" maxlength="60">
+        </label>
+        <label class="field">
+            <span>正文 <i>*</i> <small id="content-count" style="color:#999;font-weight:normal"></small></span>
+            <textarea name="content" rows="16" placeholder="写下这一条的内容..." maxlength="6000" required>{% if art %}{{ art.content }}{% endif %}</textarea>
+        </label>
+        <label class="field">
+            <span>添加配图（可多选）</span>
+            <input type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp,image/bmp">
+        </label>
+        {% if imgs %}
+        <div class="field">
+            <span>已上传的配图</span>
+            <div class="img-list">
+                {% for i in imgs %}<img src="/uploads/{{ i.filename }}" alt="{{ i.orig_name }}" title="{{ i.orig_name }}">{% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        {% include '_copy_perm_fields.html' %}
+        <button type="submit" class="btn primary big">{% if art %}保存修改{% else %}发布{% endif %}</button>
+    </form>
+</div>
+{% include '_mathjax.html' %}
+<script>
+(function(){
+  var ta = document.querySelector('textarea[name="content"]');
+  var out = document.getElementById('content-count');
+  if (!ta || !out) return;
+  var MAX = 6000;
+  function upd(){
+    var n = ta.value.length;
+    out.textContent = n + ' / ' + MAX + ' 字';
+    out.style.color = n >= MAX ? '#c2410c' : '#999';
+  }
+  ta.addEventListener('input', upd);
+  upd();
+})();
+</script>
+<script src="/static/theme.js"></script></body>
+</html>

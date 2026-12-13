@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📕 纸质错题本 - 班级刷题平台</title>
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.wb-wrap{max-width:1240px;margin:0 auto;padding:14px 12px 40px}
+.wb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e2e8f2;
+  border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 10px rgba(20,40,80,.06)}
+.wb-bar h1{font-size:21px;margin:0;color:#1a4fa0}
+.wb-bar .grow{flex:1;min-width:120px}
+.wb-bar select,.wb-bar input,.wb-bar button,.wb-bar a.wb-btn{font-size:13px;padding:7px 10px;border-radius:8px;
+  border:1px solid #ccd6e5;background:#fff;color:#2b3245;text-decoration:none;white-space:nowrap;cursor:pointer}
+.wb-bar a.wb-btn,.wb-bar button.wb-primary{background:#1a73e8;color:#fff!important;-webkit-text-fill-color:#fff!important;
+  border-color:#1a73e8;display:inline-block}
+.wb-bar button.wb-green{background:#0f9d58;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#0f9d58}
+.wb-manage{background:#f7f9fd;border:1px solid #e2e8f2;border-radius:10px;padding:10px 14px;margin:0 0 10px}
+.wb-manage summary{cursor:pointer;color:#1a4fa0;font-size:14px;font-weight:600}
+.wb-manage form{display:inline-flex;gap:6px;flex-wrap:wrap;margin:8px 10px 0 0;align-items:center}
+.wb-manage input{padding:6px 8px;border:1px solid #ccd6e5;border-radius:7px;font-size:13px}
+.wb-manage button{font-size:12.5px;padding:6px 10px;border-radius:7px;border:1px solid #ccd6e5;background:#fff;color:#2b3245;cursor:pointer}
+.wb-spread{display:flex;gap:0;background:#e9edf4;border:1px solid #d6dde9;border-radius:12px;
+  padding:14px;overflow-x:auto;box-shadow:0 6px 24px rgba(20,40,80,.10)}
+.wb-page{flex:1 1 0;min-width:300px;background:#fff;border:1px solid #d8dfe9;position:relative;
+  min-height:660px;box-shadow:2px 3px 12px rgba(20,40,80,.10)}
+.wb-page.left{border-radius:6px 2px 2px 6px}
+.wb-page.right{border-radius:2px 6px 6px 2px;border-left:none}
+.wb-page.right:before{content:"";position:absolute;left:0;top:0;bottom:0;width:14px;z-index:6;
+  background:linear-gradient(90deg,rgba(0,0,0,.10),rgba(0,0,0,0));pointer-events:none}
+.wb-page.left:after{content:"";position:absolute;right:0;top:0;bottom:0;width:14px;z-index:6;
+  background:linear-gradient(270deg,rgba(0,0,0,.10),rgba(0,0,0,0));pointer-events:none}
+.wb-badge{position:absolute;right:10px;top:8px;z-index:6;background:#e6f4ea;color:#0b6b3a;
+  border:1px solid #9bd3ae;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700;pointer-events:none}
+.wb-grid{display:grid;grid-template-columns:31% 69%;height:100%;min-height:660px}
+.wb-l,.wb-r{border-right:1px dashed #ccd5e2;display:flex;flex-direction:column;min-width:0}
+.wb-r{border-right:none}
+.wb-box{position:relative;padding:10px 11px;min-height:0;flex:1 1 auto;overflow:hidden}
+.wb-l .wb-box:first-child,.wb-r .wb-box:first-child{border-bottom:1px dashed #ccd5e2;flex:0 0 47%}
+.wb-t{font-size:11.5px;color:#8a94a6;letter-spacing:1px;margin:0 0 7px;font-weight:600}
+.wb-line{font-size:12.5px;line-height:1.85;color:#33405a;margin:2px 0;word-break:break-word}
+.wb-line b{color:#1a4fa0;font-weight:600}
+.wb-plan{display:flex;flex-wrap:wrap;gap:3px 10px;margin:6px 0}
+.wb-plan label,.wb-reason label{font-size:12px;color:#33405a;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.wb-plan input,.wb-reason input{width:13px;height:13px;accent-color:#1a73e8;margin:0}
+.wb-reason{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.wb-stars{display:inline-flex;gap:2px;cursor:default}
+.wb-stars i{font-style:normal;font-size:17px;color:#d8dfe9;line-height:1}
+.wb-stars i.on{color:#f0a500}
+.wb-head input[type=text]{width:100%;box-sizing:border-box;background:transparent!important;
+  color:#2b3245!important;border:0;border-bottom:1px dashed #d8dfe9;border-radius:0;
+  padding:2px 0;font-size:12.5px;line-height:1.7;font-family:inherit;outline:0}
+.wb-head input[type=text]:focus{border-bottom-color:#1a73e8;outline:0}
+/* v118：文本框铺满整块区域、与纸张同色、无边框无底色，尽量看不出来 */
+.wb-box.has-fill{padding:0}
+.wb-head{position:absolute;left:0;right:0;top:0;z-index:3;background:#fff;
+  padding:10px 11px;pointer-events:none}
+.wb-head input,.wb-head label,.wb-head button,.wb-head a,.wb-head select{pointer-events:auto}
+.wb-fill{position:absolute;inset:0;z-index:1;width:100%;height:100%;box-sizing:border-box;
+  border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;
+  -webkit-appearance:none;appearance:none;resize:none;overflow:auto;
+  color:#2b3245!important;-webkit-text-fill-color:#2b3245!important;
+  font-family:inherit;font-size:12.5px;line-height:1.85;
+  padding:10px 11px 14px}
+.wb-fill:focus{outline:0!important;border:0!important;box-shadow:none!important}
+.wb-fill::placeholder{color:#b9c1ce;-webkit-text-fill-color:#b9c1ce}
+.wb-refbtn{font-size:11px;padding:3px 8px;border:1px solid #d8dfe9;border-radius:6px;
+  background:#fff;color:#5b6478;cursor:pointer}
+.wb-ref{margin-top:6px;padding:7px 8px;border:1px dashed #d8dfe9;border-radius:6px;background:#fff;
+  font-size:11.5px;line-height:1.7;color:#4a556b;max-height:150px;overflow:auto;white-space:pre-wrap;
+  word-break:break-word;pointer-events:auto}
+.wb-qtitle{font-size:13px;font-weight:700;color:#1a4fa0;margin-bottom:5px;line-height:1.6}
+.wb-qbody{font-size:12.5px;line-height:1.75;color:#2b3245;white-space:pre-wrap;word-break:break-word;
+  max-height:240px;overflow:auto}
+.wb-qbody img{max-width:100%;max-height:200px;border-radius:6px;border:1px solid #e2e8f2;display:block;margin:5px 0}
+.wb-opts{font-size:12px;color:#4a556b;line-height:1.7;margin:5px 0}
+.wb-my{font-size:12px;color:#c0392b;background:#fff1f0;border-radius:6px;padding:5px 7px;margin:6px 0}
+.wb-ua-edit{display:block;width:100%;box-sizing:border-box;margin-top:4px;background:#fff!important;
+  color:#7b2d2d!important;border:1px solid #f0bdb8!important;border-radius:6px;padding:5px 7px;
+  font:inherit;font-size:12.5px;line-height:1.6;resize:vertical;min-height:38px}
+.wb-ua-edit:focus{border-color:#d9534f!important;outline:2px solid rgba(217,83,79,.15)}
+.wb-meta{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10.5px;color:#9aa5b8;z-index:5;
+  background:linear-gradient(180deg,rgba(255,255,255,0),#fff 40%)}
+.wb-meta form{display:inline;margin:0}
+.wb-meta button,.wb-meta a{border:none;background:none;color:#5b6478;font-size:10.5px;cursor:pointer;padding:0;text-decoration:none}
+.wb-meta button.wb-del{color:#c0392b!important}
+.wb-imgform label{cursor:pointer;color:#1a73e8}
+.wb-empty{display:flex;align-items:center;justify-content:center;height:100%;color:#aeb7c6;font-size:14px;flex-direction:column;gap:8px}
+.wb-empty span{font-size:34px}
+.wb-saved{position:fixed;right:16px;bottom:16px;background:#0f9d58;color:#fff;padding:8px 14px;
+  border-radius:20px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+.wb-saved.on{opacity:1}
+.wb-foot{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:12px 0;font-size:13px;color:#5b6478}
+@media(max-width:900px){.wb-spread{flex-direction:column;gap:12px}.wb-page{min-height:600px}.wb-grid{min-height:600px}
+  .wb-page.right{border-left:1px solid #d8dfe9}.wb-page.right:before,.wb-page.left:after{display:none}}
+</style>
+<link rel="stylesheet" href="/static/wrongbook.css">
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="wb-wrap">
+
+<div class="wb-bar">
+  <h1>📕 纸质错题本</h1>
+  <select id="wbBook" onchange="location.href='/wrong_book?book='+this.value">
+    {% for b in books %}<option value="{{ b.id }}" {% if b.id==book.id %}selected{% endif %}>{{ b.name }}{% if b.is_default %}（默认）{% endif %}</option>{% endfor %}
+  </select>
+  <span class="hint" style="font-size:12.5px">共 {{ total_pages }} 题{% if mastered_cnt %} · 🎉 已掌握 {{ mastered_cnt }}{% endif %} · 第 {{ (page-1)*2+1 }}{% if pair|length>1 %}–{{ (page-1)*2+2 }}{% endif %} 页 / {{ total_pages }} 页</span>
+  <span class="grow"></span>
+  <a class="wb-btn" href="/wrong/new?book={{ book.id }}">➕ 新建未收录错题</a>
+  <a class="wb-btn" href="/wrong/list?book={{ book.id }}">📋 列表视图</a>
+  <a class="wb-btn" href="/wrong/review?book={{ book.id }}">🔔 今日复习</a>
+  <a class="wb-btn" href="/wrong/exam?book={{ book.id }}">🎯 考前抽题</a>
+  <a class="wb-btn" href="/wrong/list?book={{ book.id }}#delbar">🗑 删除 / 批量删除错题</a>
+</div>
+
+<details class="wb-manage">
+  <summary>🗂 管理我的错题本（新建 / 重命名 / 删除 / 移动题目）</summary>
+  <form method="POST" action="/wrong/book/new"><input name="name" placeholder="新本子名称" required><button class="wb-primary" style="background:#1a73e8;color:#fff;border-color:#1a73e8">＋ 新建</button></form>
+  <form method="POST" action="/wrong/book/{{ book.id }}/rename"><input name="name" value="{{ book.name }}" required><button>✏️ 重命名当前本</button></form>
+  {% if not book.is_default %}
+  <form method="POST" action="/wrong/book/{{ book.id }}/delete" onsubmit="return confirm('删除本子？里面的错题会移回默认本，不会丢失。')"><button>🗑 删除当前本</button></form>
+  {% endif %}
+  <form method="POST" action="/wrong/move_batch" class="wb-move-form">
+    <span class="hint" style="font-size:12.5px">把本页两题移到：</span>
+    <select name="to_book">
+      {% for b in books %}{% if b.id != book.id %}<option value="{{ b.id }}">{{ b.name }}</option>{% endif %}{% endfor %}
+    </select>
+    {% for w in pair %}<input type="hidden" name="wids" value="{{ w.id }}">{% endfor %}
+    <button>📦 移动</button>
+  </form>
+</details>
+
+<div class="wb-bar">
+  <span class="hint" style="font-size:12.5px">📄 页码（如 <b>1-4,7</b>，留空为全部）：</span>
+  <input id="wbPages" placeholder="1-{{ total_pages }}" style="width:130px">
+  <button class="wb-green" onclick="wbPrint()">🖨 打印 / 另存为 PDF（含配图）</button>
+  <span class="hint" style="font-size:11.5px">弹出打印页后选「另存为 PDF」，配图和公式都会带上</span>
+  <span class="grow"></span>
+  <button onclick="wbGo({{ page-1 }})" {% if page<=1 %}disabled{% endif %}>◀ 上一摊</button>
+  <span>第 <input id="wbPageNo" type="number" min="1" max="{{ spreads }}" value="{{ page }}" style="width:62px"> / {{ spreads }} 摊</span>
+  <button onclick="location.href='/wrong_book?book={{ book.id }}&page='+document.getElementById('wbPageNo').value">跳转</button>
+  <button onclick="wbGo({{ page+1 }})" {% if page>=spreads %}disabled{% endif %}>下一摊 ▶</button>
+</div>
+
+<div class="wb-spread">
+{% for w in pair %}
+  <div class="wb-page {{ 'left' if loop.first else 'right' }}">
+    {% if w.is_mastered %}<div class="wb-badge">🎉 已掌握</div>{% endif %}
+    <div class="wb-grid">
+      <div class="wb-l">
+        <div class="wb-box">
+          <div class="wb-t">加入日期 / 复习计划 / 来源</div>
+          <div class="wb-line">来源：<b>{{ w.source or '练习' }}</b></div>
+          <div class="wb-line">日期：<b>{{ (w.added_at or '')[:10] }}</b></div>
+          <div class="wb-line wb-plan-line">复习计划
+            <span class="wb-stars">{% for i in range(1,6) %}<i class="{% if wb_stage_stars(w) >= i %}on{% endif %}">★</i>{% endfor %}</span>
+            <span class="hint" style="font-size:10px">阶段 {{ w.stage or 0 }}/{{ ebb_total }} · 内置同步</span>
+          </div>
+          <div class="wb-line wb-plan-line">掌握程度
+            <span class="wb-stars">{% for i in range(1,6) %}<i class="{% if (w.mastery or 0) >= i %}on{% endif %}">★</i>{% endfor %}</span>
+            <span class="hint" style="font-size:10px">随网站复习自动更新</span>
+          </div>
+          <div class="wb-line hint" style="font-size:11px">复习阶段 {{ w.stage or 0 }}/{{ ebb_total }}{% if w.next_review %} · 下次 {{ w.next_review }}{% endif %}{% if w.is_mastered %} · 🎉 已掌握{% endif %}</div>
+          <div class="wb-line hint" style="font-size:11px">科目 {{ w.wb_subject or '—' }} ｜ {{ qtypes.get(w.qtype,'题目') }}</div>
+        </div>
+        <div class="wb-box has-fill">
+          <div class="wb-head">
+            <div class="wb-t">错因分析 / 知识点总结</div>
+            <div class="wb-reason">
+              {% for r in reasons %}<label><input type="checkbox" data-group="reason_flags" data-wid="{{ w.id }}" value="{{ r }}"
+                {% if r in (w.reason_flags or '').split(',') %}checked{% endif %}> {{ r }}</label>{% endfor %}
+            </div>
+            <input type="text" style="width:100%;box-sizing:border-box;background:transparent!important;border:0!important;border-bottom:0!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;color:#2b3245!important;font:inherit;padding:2px 0" data-field="reason_other" data-wid="{{ w.id }}" value="{{ w.reason_other or '' }}" placeholder="其他原因（直接写）">
+            <div class="wb-t" style="margin-top:8px">知识点总结（整块都能写）</div>
+          </div>
+          <textarea class="wb-fill" data-field="knowledge" data-wid="{{ w.id }}" placeholder="把涉及的公式、概念、易错点写在这里，整块区域都可以写…">{{ w.knowledge or '' }}</textarea>
+        </div>
+      </div>
+      <div class="wb-r">
+        <div class="wb-box">
+          <div class="wb-t">题目 &amp; 错解（自动带入）</div>
+          <div class="wb-qtitle">第 {{ w.page_no }} 题 · {{ w.title or '（无标题）' }}</div>
+          {% set _parts = parts_of(w) if parts_of is defined else [] %}
+          <div class="wb-qbody">
+            {% if _parts %}
+              {% if w.content %}<div class="wb-material">{{ w.content }}</div>{% endif %}
+              {% for p in _parts %}<div class="wb-subq"><span class="wb-subq-no">({{ loop.index }})</span>{{ p.stem or '' }}</div>{% endfor %}
+            {% else %}{{ w.content or '' }}{% endif %}
+            {% for im in pb_images(w) %}<br><img src="{{ im.url }}" alt="题目配图">{% endfor %}
+          </div>
+          {% if w.option_a or w.option_b or w.option_c or w.option_d %}
+          <div class="wb-opts">A. {{ w.option_a or '—' }}　B. {{ w.option_b or '—' }}<br>C. {{ w.option_c or '—' }}　D. {{ w.option_d or '—' }}</div>
+          {% endif %}
+          <div class="wb-my" style="display:block">❌ 我的错答（可直接写 / 改，自动保存）：
+            <textarea class="wb-ua-edit" data-field="user_answer" data-wid="{{ w.id }}" rows="2" placeholder="写下你当时的错答，随时可改">{{ w.user_answer or '' }}</textarea>
+            {%- if _parts and (w.user_answer or '').find('||')>=0 -%}
+              <span class="hint" style="display:block;font-size:11px;color:#a05050;margin-top:2px">本题含多个小问，答案间用 || 分隔，依次为：(1) {{ _parts[0].stem or '第1问' }}{% if _parts|length>1 %} (2) {{ _parts[1].stem or '第2问' }}{% endif %}</span>
+            {%- endif -%}
+          </div>
+        </div>
+        <div class="wb-box has-fill">
+          <div class="wb-head">
+            <div class="wb-t">正解 &amp; 同类题型（自己写，不自动填）</div>
+            <button type="button" class="wb-refbtn" data-wid="{{ w.id }}" onclick="wbRef(this)">👁 参考答案（按需查看）</button>
+            <div class="wb-ref" hidden>正在读取…</div>
+          </div>
+          <textarea class="wb-fill" data-field="correct_solution" data-wid="{{ w.id }}" placeholder="写下自己的正解、同类题型、举一反三…整块区域都可以写">{{ w.correct_solution or '' }}</textarea>
+        </div>
+      </div>
+    </div>
+    <div class="wb-meta">{{ book.name }} · 第 {{ w.page_no }} 页 · <a href="/wrong/{{ w.id }}/redo?book={{ book.id }}">🔁 重练</a> ｜
+      {% if w.is_mastered %}
+      <form method="POST" action="/wrong/{{ w.id }}/unmaster"><button type="submit">↩ 重新复习</button></form>
+      {% else %}
+      <form method="POST" action="/wrong/{{ w.id }}/master"><button type="submit">✓ 标记已掌握</button></form>
+      {% endif %}
+      {% if w.is_manual %}
+      ｜ <a href="/wrong/new?book={{ book.id }}#w{{ w.id }}">✏️ 改题</a>
+      <form class="wb-imgform" method="POST" action="/wrong/{{ w.id }}/image" enctype="multipart/form-data">
+        <label>🖼 配图<input type="file" name="image" accept="image/*" onchange="this.form.submit()" hidden></label>
+      </form>
+      {% if w.image %}<form method="POST" action="/wrong/{{ w.id }}/image/remove"><button type="submit">移除图</button></form>{% endif %}
+      {% endif %}
+      ｜ <form method="POST" action="/wrong/{{ w.id }}/delete" onsubmit="return confirm('确定删除第 {{ w.page_no }} 题？删除后不可恢复，纸质本、列表和导出 PDF 里都会移除。')">
+        <input type="hidden" name="book" value="{{ book.id }}">
+        <button type="submit" class="wb-del">🗑 删除这道题</button>
+      </form>
+    </div>
+  </div>
+{% endfor %}
+{% if pair|length < 2 %}
+  <div class="wb-page right"><div class="wb-empty"><span>📄</span>空白页<br><span class="hint" style="font-size:12px">再做错一道题就会写到这里</span></div></div>
+{% endif %}
+</div>
+
+<div class="wb-foot">
+  <button onclick="wbGo({{ page-1 }})" {% if page<=1 %}disabled{% endif %}>◀ 上一摊</button>
+  <span>第 {{ page }} / {{ spreads }} 摊（每摊两页，含已掌握）</span>
+  <button onclick="wbGo({{ page+1 }})" {% if page>=spreads %}disabled{% endif %}>下一摊 ▶</button>
+</div>
+
+<div class="wb-bar">
+  <span class="hint" style="font-size:12.5px">💡 勾选框、文字框<b>失焦即自动保存</b>；不要的题在每页底部点「🗑 删除这道题」，误导入一批可到列表视图勾选批量删除；知识点总结 / 正解两块文本框已铺满整页区域、与纸张同色无边框。掌握星级跟随网站自带的艾宾浩斯复习自动变化，已掌握的题目<b>保留在册并显示标记</b>，不再移出。右下角正解<b>不自动填入</b>，需要看官方答案点「👁 参考答案」。</span>
+</div>
+</div>
+<div class="wb-saved" id="wbSaved">✅ 已保存</div>
+
+<script>
+function wbGo(p){if(p<1||p>{{ spreads }})return;location.href='/wrong_book?book={{ book.id }}&page='+p;}
+function wbPagesVal(){return (document.getElementById('wbPages').value||'1-{{ total_pages }}').trim();}
+function wbPrint(){var w=window.open('/wrong/print?book={{ book.id }}&pages='+encodeURIComponent(wbPagesVal()),'_blank');if(w)w.focus();}
+function wbToast(){var e=document.getElementById('wbSaved');e.classList.add('on');setTimeout(function(){e.classList.remove('on')},1100);}
+function wbSave(wid,field,val){
+  var fd=new FormData();fd.append('field',field);fd.append('value',val==null?'':val);
+  fetch('/wrong/'+wid+'/note',{method:'POST',body:fd}).then(function(r){return r.json()}).then(function(j){if(j.ok)wbToast();});
+}
+function wbLayout(){
+  document.querySelectorAll('.wb-box.has-fill').forEach(function(box){
+    var h=box.querySelector('.wb-head'),t=box.querySelector('.wb-fill');
+    if(h&&t)t.style.paddingTop=(h.offsetHeight+6)+'px';
+  });
+}
+// 动态插入的解析含 $...$ 公式：MathJax 只在启动时排版一次，这里要主动再排一次。
+// CDN 失败（内网）时 _mathjax.html 的降级只扫启动时的节点，故这里自带同款降级转换。
+function wbTexFallback(el){
+  var SYM={'\\times':'×','\\div':'÷','\\pm':'±','\\cdot':'·','\\le':'≤','\\ge':'≥',
+    '\\neq':'≠','\\approx':'≈','\\infty':'∞','\\circ':'°','\\prime':'′',
+    '\\alpha':'α','\\beta':'β','\\gamma':'γ','\\pi':'π','\\theta':'θ',
+    '\\Delta':'Δ','\\sum':'∑','\\int':'∫','\\sqrt':'√','\\angle':'∠',
+    '\\parallel':'∥','\\perp':'⊥','\\triangle':'△','\\lim':'lim','\\log':'log',
+    '\\ln':'ln','\\sin':'sin','\\cos':'cos','\\tan':'tan','\\to':'→','\\Rightarrow':'⇒',
+    '\\in':'∈','\\emptyset':'∅'};
+  function conv(tex){
+    var s=tex.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    s=s.replace(/\\(?:left|right)\b/g,'');
+    s=s.replace(/\^\s*\\([a-zA-Z]+)/g,'^{\\$1}');
+    s=s.replace(/_\s*\\([a-zA-Z]+)/g,'_{\\$1}');
+    s=s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,
+      '<span class="mfrac"><span class="mnum">$1</span><span class="mden">$2</span></span>');
+    s=s.replace(/\\sqrt\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g,'<sup>$1</sup>√($2)');
+    s=s.replace(/\\sqrt\s*\{([^{}]*)\}/g,'√($1)');
+    for(var k in SYM) s=s.replace(new RegExp(k.replace(/\\/g,'\\\\')+'(?![a-zA-Z])','g'),SYM[k]);
+    s=s.replace(/\^\s*\{([^{}]*)\}/g,'<sup>$1</sup>');
+    s=s.replace(/_\s*\{([^{}]*)\}/g,'<sub>$1</sub>');
+    s=s.replace(/\^\s*(\S)/g,'<sup>$1</sup>');
+    s=s.replace(/_\s*(\S)/g,'<sub>$1</sub>');
+    return s;
+  }
+  var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null,false),nodes=[],n;
+  while((n=w.nextNode())){ if(n.nodeValue&&n.nodeValue.indexOf('$')>=0) nodes.push(n); }
+  nodes.forEach(function(node){
+    var text=node.nodeValue,re=/\$([^$]{1,300}?)\$/g,last=0,m,found=false;
+    var frag=document.createDocumentFragment();
+    while((m=re.exec(text))){
+      found=true;
+      if(m.index>last)frag.appendChild(document.createTextNode(text.slice(last,m.index)));
+      var span=document.createElement('span');
+      span.innerHTML=conv(m[1]);
+      frag.appendChild(span);last=re.lastIndex;
+    }
+    if(!found)return;
+    if(last<text.length)frag.appendChild(document.createTextNode(text.slice(last)));
+    if(node.parentNode)node.parentNode.replaceChild(frag,node);
+  });
+}
+function wbRef(btn){
+  var p=btn.parentNode.querySelector('.wb-ref');
+  if(!p)return;
+  p.hidden=!p.hidden;
+  if(!p.hidden && !p.dataset.loaded){
+    p.dataset.loaded='1';
+    fetch('/wrong/'+btn.dataset.wid+'/answer').then(function(r){return r.json()}).then(function(j){
+      if(!j.ok){p.textContent='参考答案读取失败';return;}
+      p.textContent='✅ 参考答案：'+(j.answer||'（未填写）')+'\n📖 解析：'+(j.explanation||'（无）')+
+        '\n（仅查看，不会填进正解区；PDF / 打印同样不带）';
+      if(window.MathJax && MathJax.typesetPromise){
+        MathJax.typesetPromise([p]).catch(function(){});
+      }else{
+        wbTexFallback(p);
+      }
+      wbLayout();
+    }).catch(function(){p.textContent='参考答案读取失败'});
+  }
+  wbLayout();
+}
+document.querySelectorAll('[data-field]').forEach(function(el){
+  el.addEventListener('change',function(){wbSave(el.dataset.wid,el.dataset.field,el.value)});
+  el.addEventListener('blur',function(){wbSave(el.dataset.wid,el.dataset.field,el.value)});
+});
+document.querySelectorAll('[data-group]').forEach(function(el){
+  el.addEventListener('change',function(){
+    var g=el.dataset.group,wid=el.dataset.wid,vals=[];
+    document.querySelectorAll('[data-group="'+g+'"][data-wid="'+wid+'"]:checked').forEach(function(x){vals.push(x.value)});
+    wbSave(wid,g,vals.join(','));
+  });
+});
+window.addEventListener('resize',wbLayout);
+wbLayout();
+</script>
+<script src="/static/theme.js"></script>
+{% include '_mathjax.html' %}
+</body></html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>系统设置</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>⚙️ 系统设置</h1><a href="/index" class="btn-small">← 首页</a></div>
+
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <form method="POST" class="card section">
+        <h3>资料上传大小上限</h3>
+        <p class="hint">控制单个资料文件的最大体积。超过该值的文件将被拒绝上传。</p>
+        <label class="field">
+            <span>上限（MB）</span>
+            <input type="number" name="max_upload_mb" value="{{ max_mb }}" min="1" max="1024" required>
+        </label>
+        <p class="hint">当前：<b>{{ max_mb }} MB</b> ｜ 可选范围 1 ~ 1024 MB</p>
+
+        <h3 style="margin-top:18px">分片大小</h3>
+        <p class="hint">
+            大文件会被切成若干片逐片上传。分片越大，片数越少、总耗时越短；
+            但单片太大时，一旦该片失败就要重传更多数据。
+        </p>
+        <label class="field">
+            <span>每片大小（MB）</span>
+            <input type="number" name="chunk_mb" value="{{ chunk_mb }}" min="1" max="64" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ chunk_mb }} MB</b> ｜ 可选范围 1 ~ 64 MB<br>
+            参考：100MB 文件在 {{ chunk_mb }}MB 分片下约 {{ (100 / chunk_mb)|round|int }} 片
+        </p>
+
+        <h3 style="margin-top:18px">上传速度上限</h3>
+        <label class="field">
+            <span>限速（MB/秒）</span>
+            <input type="number" name="speed_limit_mb" value="{{ speed_limit if speed_limit else 0 }}" min="0" max="100" step="0.5" required>
+        </label>
+        <p class="hint">
+            当前：<b>{% if speed_limit %}{{ speed_limit }} MB/s{% else %}不限{% endif %}</b> ｜ 填 0 表示不限速<br>
+            <b>为什么要限速：</b>一次性或并发发送时，数据会先堆进系统/穿透服务的缓冲区，
+            进度条显示「已发送」飞快，但其实服务端还没收到，最后会卡在收尾很久。
+            限速后进度条反映的就是真实速度。<br>
+            <span style="color:#c62828">一旦设置了限速，所有文件都会走串行分片（不再直传），
+            因为一次性发送无法中途限速。</span>
+        </p>
+
+        <h3 style="margin-top:18px">分片并发数</h3>
+        <label class="field">
+            <span>同时上传几片</span>
+            <input type="number" name="upload_parallel" value="{{ parallel if parallel else 1 }}" min="1" max="6" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ parallel if parallel else 1 }} 路</b> ｜ 可选 1 ~ 6<br>
+            <b>1 = 串行</b>（一片传完、收到回包再发下一片）<b>推荐</b><br>
+            2~6 = 并发（不等回包，多片同时在传）<br>
+            <span style="color:#c62828">实测提示：并发常把数据堆进缓冲区，进度条虚高但
+            服务端并未收到，收尾反而更慢。默认已回到串行。</span><br>
+            <b>什么时候调并发有用：</b>网络「延迟高但带宽够」时明显提速。<br>
+            <b>什么时候没用：</b>如果单条连接已经跑满了你的带宽上限
+            （比如穿透服务本身限速 1~2 Mbps），并发只会让多片分食同样带宽，
+            总时间基本不变，还可能因竞争略慢。<br>
+            <span style="color:#c62828">判断方法：上传时看带宽是否已被单条连接占满。
+            若已占满，请改用局域网直连（http://192.168.1.x:5000）。</span>
+        </p>
+
+        <h3 style="margin-top:18px">分片超时（动态分配）</h3>
+        <p class="hint">
+            每片允许的最长时间 <b>= 基础秒数 + 每MB秒数 × 该片大小</b>。<br>
+            片越大自动给越多时间，不再一刀切。前几片传完后还会按<b>实测网速</b>
+            自动修正后续片的超时。
+        </p>
+        <label class="field">
+            <span>基础秒数</span>
+            <input type="number" name="timeout_base" value="{{ tmo_base }}" min="10" max="300" required>
+        </label>
+        <p class="hint">固定开销（握手、排队、磁盘写入）。当前 <b>{{ tmo_base }} 秒</b>，范围 10~300</p>
+
+        <label class="field">
+            <span>每 MB 秒数</span>
+            <input type="number" name="timeout_per_mb" value="{{ tmo_per_mb }}" min="3" max="120" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ tmo_per_mb }} 秒/MB</b> ｜ 范围 3 ~ 120<br>
+            按当前 {{ chunk_mb }}MB 分片算，单片超时约
+            <b>{{ (tmo_base + tmo_per_mb * chunk_mb)|round|int }} 秒</b><br>
+            建议：局域网 3~5，正常穿透 10~15，不稳定 20~30
+        </p>
+
+        <h3 style="margin-top:18px">直接上传阈值</h3>
+        <p class="hint">
+            <b>小于</b>该值的文件：一次性上传（<b>速度最快</b>）。<br>
+            <b>大于等于</b>该值：才走分片上传（抗中断，但更慢）。
+        </p>
+        <label class="field">
+            <span>阈值（MB）</span>
+            <input type="number" name="direct_mb" value="{{ direct_mb }}" min="0" max="1024" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ direct_mb }} MB</b> ｜ 填 0 表示所有文件都走分片<br>
+            建议：网络好就调大（如 100），网络差就调小（如 20）
+        </p>
+        <h3 style="margin-top:18px">HTML 作品存档上限</h3>
+        <p class="hint">
+            每个 HTML 作品的站内存档（localStorage 桥接）最大体积。<br>
+            带图片题库、带存档的小游戏容易撑大，可在 1 ~ {{ html_store_cap }} MB 之间调整。
+        </p>
+        <label class="field">
+            <span>存档上限（MB）</span>
+            <input type="number" name="html_store_max_mb" value="{{ html_store_max }}" min="1" max="{{ html_store_cap }}" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ html_store_max }} MB</b> ｜ 最高可填 <b>{{ html_store_cap }} MB</b><br>
+            超出上限时作品存档写入会被拒绝（返回 413）。
+        </p>
+        <h3 style="margin-top:18px">在线预览大小上限</h3>
+        <p class="hint">
+            超过这个体积的文件<b>不再解析预览</b>，只给出下载按钮，避免服务器为超大文件白白解压解析。<br>
+            仅影响预览，<b>下载不受限制</b>。
+        </p>
+        <label class="field">
+            <span>预览上限（MB）</span>
+            <input type="number" name="preview_max_mb" value="{{ preview_max }}" min="1" max="{{ preview_cap }}" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ preview_max }} MB</b> ｜ 可填 1 ~ {{ preview_cap }} MB<br>
+            建议：局域网直连可调大；走外网穿透（带宽有限）建议保持 100 以内。
+        </p>
+        <h3 style="margin-top:18px">PPT 内嵌媒体上限</h3>
+        <p class="hint">
+            课件（pptx）里<b>内嵌的视频 / 图片</b>单独再限一次体积——它们是原文件直出不压缩，
+            比正文更容易吃带宽。超过的媒体<b>不再走预览</b>，页面上直接提示「请下载查看」，
+            正文文字照常显示。<br>
+            只影响预览，<b>下载不受限制</b>。
+        </p>
+        <label class="field">
+            <span>PPT 视频上限（MB）</span>
+            <input type="number" name="pptx_video_max_mb" value="{{ pptx_vid_max }}" min="1" max="{{ pptx_vid_cap }}" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ pptx_vid_max }} MB</b> ｜ 可填 1 ~ {{ pptx_vid_cap }} MB<br>
+            视频走断点续传，调大不等于一次下载整段，但<b>单段仍会占内存</b>，别设太夸张。
+        </p>
+        <label class="field">
+            <span>PPT 单张图片上限（MB）</span>
+            <input type="number" name="pptx_img_max_mb" value="{{ pptx_img_max }}" min="1" max="{{ pptx_img_cap }}" required>
+        </label>
+        <p class="hint">
+            当前：<b>{{ pptx_img_max }} MB</b> ｜ 可填 1 ~ {{ pptx_img_cap }} MB<br>
+            手机拍的板书照片单张常 3~8 MB，默认 12 MB 够用；课件里塞原图可调到 30~50。
+        </p>
+        <label class="field" style="margin-top:18px">
+            <span>C++ 在线完整编译</span>
+            <label style="display:inline-flex;align-items:center;gap:8px">
+                <input type="checkbox" name="cpp_online_open" value="1" {% if cpp_online_open %}checked{% endif %}>
+                开放给全部登录用户（默认仅管理员可用）
+            </label>
+        </label>
+        <p class="hint">
+            开启后所有登录用户在 C++ 代码预览页都能看到「🌐 在线完整编译（STL）」按钮。
+            该模式会把源码发到第三方编译服务 wandbox.org，<b>请勿在代码里写姓名/学号等个人信息</b>。
+        </p>
+        <button class="btn primary">保存设置</button>
+    </form>
+
+    <div class="card section">
+        <h3>说明</h3>
+        <ul class="tips">
+            <li>班级刷题场景下，太大的文件经内网穿透会非常慢。</li>
+            <li>建议把上限设在 20 ~ 100 MB，更大的资料改用网盘分享链接。</li>
+            <li>资料可由<b>发布者本人</b>或<b>管理员</b>删除。</li>
+            <li>任何人都可举报资料，管理员在「举报」页处理。</li>
+        </ul>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

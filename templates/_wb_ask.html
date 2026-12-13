@@ -1,0 +1,24 @@
+{# v117：刚做错的题「是否加入 / 加入哪个错题本」询问条 #}
+<style>
+.wb-ask{background:#fff8e6;border:1px solid #f0d38a;border-radius:12px;padding:12px 14px;margin:10px auto;
+  max-width:1180px;color:#5b4a20;font-size:14px}
+.wb-ask b{color:#a35b00}
+.wb-ask form{display:inline-flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0}
+.wb-ask .container{max-width:1180px}
+</style>
+{% if wb_pending and wb_pending|length > 0 %}
+<div class="wb-ask" id="wbAsk">
+  <b>❌ 刚才有 {{ wb_pending|length }} 道错题，要收进哪个错题本？</b>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px">
+    <form method="POST" action="/wrong/pending" style="display:inline-flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0">
+      {% for w in wb_pending %}<input type="hidden" name="wids" value="{{ w }}">{% endfor %}
+      <select name="book_id" style="padding:7px 9px;border:1px solid #ccd6e5;border-radius:8px;font-size:13px">
+        {% for b in wb_books %}<option value="{{ b.id }}">{{ b.name }}{% if b.is_default %}（默认）{% endif %}</option>{% endfor %}
+      </select>
+      <button class="btn-small primary" type="submit" name="action" value="add">✅ 加入所选本</button>
+      <button class="btn-small" type="submit" name="action" value="drop" onclick="return confirm('不加入这几道错题？')">🗑 不加入</button>
+    </form>
+    <span class="hint" style="font-size:12px">不选就一直留着，下次进错题本还能看到。</span>
+  </div>
+</div>
+{% endif %}

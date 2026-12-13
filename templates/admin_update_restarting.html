@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>正在重启</title>
+<link rel="stylesheet" href="/static/style.css">
+<meta http-equiv="refresh" content="12; url=/admin/update">
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+<div class="container" style="max-width:560px;margin-top:80px">
+    <div class="card section">
+        <h2>🔄 正在重启服务端…</h2>
+        <p>已写入 <b>{{ files }}</b> 个文件，服务端正在退出并由新代码重新拉起。</p>
+        <p class="hint">大约需要 10 秒钟。本页面会自动跳转，若长时间没反应请手动刷新，或双击 <b>start.bat</b> 手动启动。</p>
+        <p style="margin-top:16px"><a class="btn" href="/admin/update">立即刷新</a></p>
+    </div>
+</div>
+</body>
+</html>

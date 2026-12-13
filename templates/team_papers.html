@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>内部测试 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>📝 {{ t.name }} · 内部测试</h1><a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<p class="hint">只有团队成员可见可考。创建方法：新建试卷时选择「归属团队」为本团队。</p>
+</div>
+
+{% for p in rows %}
+<div class="card section">
+<b><a href="/paper/{{ p.id }}">{{ p.title }}</a></b>
+<p class="hint">满分 {{ p.total_score }} 分 ｜ {% if p.duration %}限时 {{ p.duration }} 分钟{% else %}不限时{% endif %} ｜ {{ p.created_at }}</p>
+<div class="ops">
+<a class="btn-small primary" href="/paper/{{ p.id }}">进入</a>
+{% if can_manage %}
+<form method="POST" action="/team/{{ tid }}/papers/delete/{{ p.id }}" style="display:inline"
+onsubmit="return confirm('删除该测试？')"><button class="btn-small">🗑️ 删除</button></form>
+{% endif %}
+</div>
+</div>
+{% else %}
+<div class="card section"><p class="empty">还没有内部测试</p></div>
+{% endfor %}
+</div>
+</body></html>

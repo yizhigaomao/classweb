@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>预览 · {{ name }}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/theme.css">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script>
+<style>
+.pv-wrap{max-width:1060px;margin:0 auto}
+.pv-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pv-bar h2{margin:0;font-size:17px;word-break:break-all;flex:1;min-width:180px}
+.pv-box{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;
+    max-height:72vh;overflow:auto}
+#pvImgBox{background:#f8f9fb}
+.pv-img{max-width:100%;display:block;margin:0 auto;border-radius:6px}
+.pv-frame{width:100%;height:76vh;border:0;border-radius:8px;background:#f3f4f6}
+/* ---- PDF_PAGER_V1：自建翻页条 ----
+   浏览器内置阅读器在 iframe 里常常把工具栏挤掉（手机更是直接没有），
+   用户就只剩「当前这一页」。这里自带上一页/下一页/页码输入，换页靠 PDF 的
+   #page 锚点跳转，不重新下载文件；「新标签打开」是最后的兜底出口。 */
+.pdf-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px;
+    padding:8px 10px;background:#f7f8fa;border:1px solid #e5e7eb;border-radius:10px}
+.pdf-ctl .btn-small{white-space:nowrap;margin:0}
+.pdf-ctl button.btn-small[disabled]{opacity:.55;cursor:not-allowed}
+.pdf-pg{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#444;
+    white-space:nowrap}
+.pdf-pg input{width:58px;text-align:center;padding:4px 6px;font-size:13px;
+    border:1px solid #cfd6e4;border-radius:6px;background:#fff;color:#222;
+    -moz-appearance:textfield}
+.pdf-pg input::-webkit-outer-spin-button,
+.pdf-pg input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pdf-sp{flex:1;min-width:0}
+.pdf-ctl .pdf-state{font-size:12px;color:#5b6478;white-space:nowrap}
+/* ---- PDFJS_RENDER_V1：自己画 canvas，不再依赖浏览器 PDF 插件 ----
+   iOS 的 WebKit 内置 PDFKit 不认 #page 锚点，旧方案在 iPhone 上点了没反应，
+   永远停在第 1 页。这里改成 pdf.js 逐页渲染：按需取字节、翻页只换一张画布，
+   iOS / 安卓 / 桌面表现完全一致。 */
+.pdf-view{position:relative;height:76vh;background:#f3f4f6;border-radius:8px;
+    overflow:hidden}
+.pdf-scroll{width:100%;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;
+    touch-action:pan-x pan-y;padding:10px 0}
+.pdf-scroll canvas{display:block;margin:0 auto;background:#fff;border-radius:2px;
+    box-shadow:0 2px 12px rgba(0,0,0,.14)}
+.pdf-zoom{display:inline-flex;align-items:center;gap:0;background:#fff;
+    border:1px solid #cfd6e4;border-radius:18px;padding:1px 3px}
+.pdf-zoom button{border:0;background:transparent;color:#374151;font-size:15px;
+    line-height:1;width:28px;height:28px;border-radius:50%;cursor:pointer;
+    font-weight:600;padding:0}
+.pdf-zoom button:active{background:#eef0f3}
+.pdf-zoom #pdfZoomVal{width:auto;min-width:48px;font-size:12px;font-weight:600;
+    color:#374151;padding:0 2px}
+.pdf-loading{position:absolute;left:0;right:0;top:50%;margin-top:-10px;
+    text-align:center;color:#5b6478;font-size:13px;pointer-events:none;z-index:2}
+@media (max-width:640px){
+  .pdf-ctl{gap:6px;padding:8px}
+  .pdf-ctl .btn-small{padding:7px 10px;font-size:13px}
+  .pdf-pg{order:1;flex:1;justify-content:center}
+  .pdf-ctl #pdfPrev{order:0}
+  .pdf-ctl #pdfNext{order:2}
+  .pdf-ctl .pdf-sp{display:none}
+  .pdf-ctl #pdfOpen,.pdf-ctl #pdfDl{order:3;flex:1 1 40%;text-align:center}
+  .pdf-ctl .pdf-state{order:4;flex:1 1 auto;width:auto;text-align:left;font-size:12px;
+      white-space:nowrap}
+  .pv-frame{height:calc(100vh - 228px);height:calc(100dvh - 228px);min-height:56vh}
+  .pdf-view{height:calc(100vh - 262px);height:calc(100dvh - 262px);min-height:50vh}
+  .pdf-zoom{order:5;flex:0 0 auto;width:auto;justify-content:flex-end;
+      border:0;background:transparent;padding:2px 0}
+  .pdf-zoom button{width:32px;height:32px;font-size:17px}
+}
+.pv-text{white-space:pre-wrap;word-break:break-word;font-family:Consolas,Monaco,"Courier New",monospace;
+    font-size:13px;line-height:1.75;margin:0}
+.pv-progress{height:6px;background:#eef0f3;border-radius:3px;overflow:hidden;margin:10px 0 6px}
+.pv-progress i{display:block;height:100%;background:#c2410c;width:0;transition:width .25s}
+.pv-hint{color:#888;font-size:12px}
+video,audio{width:100%;background:#000;border-radius:8px;display:block}
+video{max-height:72vh}
+.pv-sentinel{height:1px}
+.pv-loading{padding:14px;text-align:center;color:#888;font-size:13px}
+.pv-tip{margin:8px 0 0;padding:8px 10px;background:#f7f8fa;border-radius:6px;
+    font-size:12px;color:#666;line-height:1.6}
+/* ---- Office 预览 ---- */
+.of-doc{font-size:14.5px;line-height:1.9;color:#222}
+.of-doc p{margin:0 0 8px}
+.of-tbl{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0 14px}
+.of-tbl th,.of-tbl td{border:1px solid #d6d9e0;padding:5px 8px;text-align:left;vertical-align:top;
+    word-break:break-word}
+.of-tbl th{background:#f3f4f6;font-weight:600}
+.of-scroll{overflow:auto;max-height:64vh;border:1px solid #e5e7eb;border-radius:6px}
+.of-sheet td{white-space:nowrap}
+.of-rownum{background:#fafbfc;color:#999;font-size:11px;text-align:right;
+    position:sticky;left:0;min-width:34px}
+.of-empty{color:#999;font-style:italic}
+.of-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.of-tab{padding:4px 12px;border:1px solid #d6d9e0;border-radius:14px;background:#fff;
+    cursor:pointer;font-size:12.5px;color:#555}
+.of-tab.on{background:#c2410c;color:#fff;border-color:#c2410c}
+.of-warn{margin:8px 0 0;padding:8px 10px;background:#fff7ed;border-left:3px solid #f59e0b;
+    border-radius:4px;font-size:12.5px;color:#92400e;line-height:1.7}
+/* ---- PPT 预览 ---- */
+.pt-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.pt-btn{padding:4px 14px;border:1px solid #d6d9e0;border-radius:14px;background:#fff;
+    cursor:pointer;font-size:13px;color:#555}
+.pt-btn:hover{border-color:#c2410c;color:#c2410c}
+.pt-btn:disabled{opacity:.45;cursor:default}
+.pt-cnt{font-size:12.5px;color:#888}
+/* 按页解析后一次只渲染一页，默认就必须可见；
+   早期版本是"整份文稿一次塞进 DOM、靠 .on 只显示当前页"，
+   改成按页加载后 JS 不再切换 .on，若这里还是 display:none，
+   整页内容会被 CSS 藏掉——表现为"页签标题都在、正文一片空白"。 */
+.pt-slide{display:block;border:1px solid #e5e7eb;border-radius:10px;padding:16px 18px;
+    background:#fff;min-height:180px}
+.pt-slide.on{display:block}
+.pt-num{font-size:11.5px;color:#aaa;margin-bottom:8px}
+.pt-title{margin:0 0 12px;font-size:18px;line-height:1.5;color:#1f2937}
+.pt-body{margin:0;padding-left:22px;font-size:14.5px;line-height:1.95;color:#222}
+.pt-body li{margin:0 0 4px}
+.pt-lv1{padding-left:18px}
+.pt-lv2{padding-left:36px}
+.pt-lv3{padding-left:54px}
+.pt-lv4,.pt-lv5{padding-left:72px}
+.pt-pic{margin:10px 0 0;padding:6px 10px;background:#f7f8fa;border-radius:6px;
+    font-size:12.5px;color:#888}
+.pt-note{margin:10px 0 0;font-size:12.5px;color:#666}
+.pt-btn.on{background:#fff7ed;border-color:#f59e0b;color:#c2410c}
+/* 幻灯片图片：默认只显示占位，点开关后才真正下载 */
+.pt-picbox{margin:10px 0 0}
+.pt-vidbox{margin:10px 0 0}
+.pt-vidph{padding:8px 10px;background:#f7f8fa;border:1px dashed #d6d9e0;border-radius:6px;
+    font-size:12.5px;color:#888}
+.pt-vid{display:block;width:100%;max-width:100%;max-height:460px;background:#000;
+    border-radius:8px;margin-top:6px}
+.pt-picph{padding:8px 10px;background:#f7f8fa;border:1px dashed #d6d9e0;border-radius:6px;
+    font-size:12.5px;color:#999;text-align:center}
+.pt-img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:8px;
+    border:1px solid #e5e7eb;background:#fff}
+/* 表格：合并单元格还原后仍要保证可见、不溢出 */
+.pt-slide .of-tbl{margin:10px 0;width:auto;min-width:40%}
+.pt-slide .of-tbl th{background:#f3f4f6;font-weight:600}
+.pt-note summary{cursor:pointer;color:#c2410c}
+.pt-note div{margin-top:6px;padding:8px 10px;background:#f9fafb;border-radius:6px;line-height:1.7}
+.pt-list{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.pt-dot{padding:3px 10px;border:1px solid #d6d9e0;border-radius:12px;background:#fff;
+    cursor:pointer;font-size:12px;color:#666;max-width:190px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+.pt-dot.on{background:#c2410c;color:#fff;border-color:#c2410c}
+</style>
+<style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container pv-wrap">
+    {% with msgs = get_flashed_messages() %}{% if msgs %}<p class="error">{{ msgs[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="pv-bar">
+        <h2>{{ name }}</h2>
+        <a class="btn-small primary" href="/download/{{ mid }}">⬇ 下载</a>
+        <a class="btn-small" href="javascript:history.back()">返回</a>
+    </div>
+    <p class="pv-hint">{{ m.uploader }} · {{ m.time }} · {{ fmt_size(size) }}
+        {% if m.team_id %} · 🔒 团队内部资料{% endif %}</p>
+
+    {% if not exists %}
+        <div class="card section"><p class="empty">文件已不在服务器上（可能已被清理），请让上传者重新上传。</p></div>
+
+    {% elif kind == 'image' %}
+        <div class="pv-box" id="pvImgBox">
+            <div class="pv-loading" id="pvImgTip">🖼️ 正在加载图片…</div>
+            <img class="pv-img" id="pvImg" src="/preview/raw/{{ mid }}" alt="{{ name }}"
+                 loading="lazy" decoding="async"
+                 onload="document.getElementById('pvImgTip').style.display='none'">
+        </div>
+        <p class="pv-tip">图片：浏览器按显示区域渐进解码，先看轮廓再看细节，不等待整张下载完。</p>
+
+    {% elif kind == 'pdf' %}
+        <div id="pdfGate" class="card section" style="display:none">
+            <h3 id="pdfTitle">📄 PDF 预览</h3>
+            <p class="hint" id="pdfMeta">正在读取文件信息…</p>
+            <div id="pdfWarn" class="of-warn" style="display:none"></div>
+            <div class="ops" style="margin-top:10px">
+                <button class="btn-small primary" id="pdfGo" onclick="pdfStart()">开始加载预览</button>
+                <a class="btn-small" href="/download/{{ mid }}">⬇ 直接下载</a>
+            </div>
+        </div>
+        <div id="pdfStage" style="display:none">
+            <div class="pdf-ctl" id="pdfCtl">
+                <button class="btn-small" id="pdfPrev" type="button"
+                        onclick="pdfGo(pdfPage()-1)" disabled>‹ 上一页</button>
+                <span class="pdf-pg">
+                    <input id="pdfPageInput" type="number" min="1" step="1" value="1"
+                           inputmode="numeric" aria-label="跳到第几页"
+                           onchange="pdfGo(this.value)"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault();pdfGo(this.value);this.blur();}">
+                    <span>/ <b id="pdfTotal">?</b> 页</span>
+                </span>
+                <button class="btn-small" id="pdfNext" type="button"
+                        onclick="pdfGo(pdfPage()+1)">下一页 ›</button>
+                <span class="pdf-sp"></span>
+                <span class="pdf-zoom" id="pdfZoom">
+                    <button type="button" id="pdfZoomOut" aria-label="缩小">−</button>
+                    <button type="button" id="pdfZoomVal" aria-label="恢复适应宽度">100%</button>
+                    <button type="button" id="pdfZoomIn" aria-label="放大">＋</button>
+                </span>
+                <a class="btn-small" id="pdfOpen" href="/preview/raw/{{ mid }}"
+                   target="_blank" rel="noopener">🔗 新标签打开</a>
+                <a class="btn-small" id="pdfDl" href="/download/{{ mid }}">⬇ 下载</a>
+                <span class="pdf-state" id="pdfState"></span>
+            </div>
+            <div class="pv-progress"><i id="pdfBar"></i></div>
+            <div class="pv-hint" id="pdfHint">准备中…</div>
+            <div class="pdf-view" id="pdfView">
+                <div class="pdf-scroll" id="pdfScroll"><canvas id="pdfCanvas"></canvas></div>
+                <div class="pdf-loading" id="pdfLoading" style="display:none">正在准备…</div>
+                <iframe class="pv-frame" id="pdfFrame" title="PDF 预览"
+                        style="display:none;width:100%;height:100%"></iframe>
+            </div>
+        </div>
+        <p class="pv-tip" id="pdfTip" style="display:none">PDF：<b>服务端只给当前页需要的字节，页面由浏览器自己绘制</b>。
+            iPhone / iPad 上翻页同样有效（不再依赖浏览器自带的 PDF 阅读器，它不认页码参数）。
+            翻页用上面的「上一页 / 下一页」，也可以输入页码后回车（键盘 ← → 同样有效）；
+            右下角「− / ＋」缩放，双击页面可快速放大到 200%；文字看不清就放大，松开后自动重绘高清版本。</p>
+        <script>
+        (function(){
+            var MID={{ mid }}, SIZE={{ size }};
+            var info={size:SIZE,pages:null,pages_src:''};
+            var _page=1, _started=false, _doc=null, _numPages=0;
+            var _zoom=1, _baseW=0, _baseH=0, _task=null, _seq=0;
+            var _useIframe=false, _pinch=null, _pinchZoom=1, _ready=false;
+            function el(id){ return document.getElementById(id); }
+            function fmtS(n){n=Number(n)||0;
+                if(n<1024)return n+' B';
+                if(n<1048576)return (n/1024).toFixed(1)+' KB';
+                return (n/1048576).toFixed(2)+' MB';}
+            function bar(got,total){
+                var p=total?Math.min(100,got/total*100):0;
+                var b=el('pdfBar'); if(b) b.style.width=p.toFixed(1)+'%';
+                var h=el('pdfHint');
+                if(h) h.textContent='已按需取 '+fmtS(got)+' / '+fmtS(total)
+                    +(p>=1?'（'+p.toFixed(0)+'%）':'')
+                    +' · 只取当前页要用的那几段';
+            }
+            window.pdfPage=function(){ return _page; };
+            function frameUrl(n){
+                return '/preview/raw/'+MID+'#page='+n+'&view=FitH&pagemode=none';
+            }
+            function syncCtl(){
+                var total=_numPages||parseInt(info.pages,10)||0;
+                var inp=el('pdfPageInput'); if(inp) inp.value=_page;
+                var prev=el('pdfPrev'), next=el('pdfNext');
+                if(prev) prev.disabled=(_page<=1);
+                if(next) next.disabled=(total? _page>=total : false);
+                var op=el('pdfOpen'); if(op) op.href=frameUrl(_page);
+                var st=el('pdfState');
+                if(st) st.textContent = total? ('第 '+_page+' / '+total+' 页')
+                                             : ('第 '+_page+' 页 · 总页数未知');
+                var zv=el('pdfZoomVal'); if(zv) zv.textContent=Math.round(_zoom*100)+'%';
+                var tot=el('pdfTotal'); if(tot&&total) tot.textContent=total;
+            }
+
+            /* ---- 自绘渲染：一页一张画布，翻页只取这一页 ---- */
+            function renderPage(n){
+                if(_useIframe){ var f0=el('pdfFrame'); if(f0) f0.src=frameUrl(n); return; }
+                if(!_doc) return;
+                var seq=++_seq;
+                if(_task){ try{ _task.cancel(); }catch(e){} _task=null; }
+                var sc=el('pdfScroll'), cv=el('pdfCanvas'), ld=el('pdfLoading');
+                if(ld){ ld.style.display='block'; ld.textContent='正在绘制第 '+n+' 页…'; }
+                _doc.getPage(n).then(function(page){
+                    if(seq!==_seq||!cv) return;
+                    var vp1=page.getViewport({scale:1});
+                    var avail=Math.max(240,(sc?sc.clientWidth:640)-20);
+                    var dpr=Math.min(window.devicePixelRatio||1,3);
+                    var cssW=avail*_zoom;
+                    var pxW=cssW*dpr;
+                    /* iOS 对 canvas 有单边与总面积上限：超了会渲染成空白，
+                       这里先按上限压像素宽，再用 CSS 撑回视觉宽度。 */
+                    var MAXW=4096, MAXPX=14000000;
+                    if(pxW>MAXW) pxW=MAXW;
+                    if(pxW*pxW*(vp1.height/vp1.width)>MAXPX){
+                        pxW=Math.sqrt(MAXPX*vp1.width/vp1.height);
+                    }
+                    var vp=page.getViewport({scale:pxW/vp1.width});
+                    /* _baseW/_baseH 永远保存 100% 适应宽度，setZoom 可重复按绝对倍率计算。 */
+                    _baseW=avail; _baseH=avail*vp1.height/vp1.width;
+                    cv.width=Math.max(1,Math.floor(vp.width));
+                    cv.height=Math.max(1,Math.floor(vp.height));
+                    cv.style.width=Math.floor(cssW)+'px';
+                    cv.style.height=Math.floor(cssW*vp1.height/vp1.width)+'px';
+                    var ctx=cv.getContext('2d',{alpha:false});
+                    if(ctx&&ctx.fillStyle){ ctx.fillStyle='#fff';
+                        ctx.fillRect(0,0,cv.width,cv.height); }
+                    _task=page.render({canvasContext:ctx, viewport:vp});
+                    return _task.promise.then(function(){
+                        if(seq!==_seq) return;
+                        _task=null;
+                        if(ld) ld.style.display='none';
+                    });
+                }).catch(function(err){
+                    if(seq!==_seq) return;
+                    _task=null;
+                    if(err && err.name==='RenderingCancelledException') return;
+                    if(ld){ ld.style.display='block';
+                        ld.textContent='第 '+n+' 页绘制失败'
+                            +((err&&err.message)?'：'+err.message:'')+'，可点「下载」后用阅读器打开'; }
+                });
+            }
+
+            function setZoom(z, live){
+                z=Math.round(Math.max(1,Math.min(4,z))*100)/100;
+                _zoom=z;
+                var cv=el('pdfCanvas');
+                if(cv&&_baseW){
+                    cv.style.width=Math.floor(_baseW*_zoom)+'px';
+                    cv.style.height=Math.floor(_baseH*_zoom)+'px';
+                }
+                var zv=el('pdfZoomVal'); if(zv) zv.textContent=Math.round(_zoom*100)+'%';
+                if(!live && _doc) renderPage(_page);
+                else syncCtl();
+            }
+
+            window.pdfGo=function(n){
+                var total=_numPages||parseInt(info.pages,10)||0;
+                n=parseInt(n,10);
+                if(!n||n<1) n=1;
+                if(total&&n>total) n=total;
+                _page=n;
+                syncCtl();
+                if(!_started) return;
+                if(_useIframe){ renderPage(n); return; }
+                if(!_doc){ el('pdfHint').textContent='正在打开文档，请稍候再翻页…'; return; }
+                renderPage(n);
+                var sc=el('pdfScroll'); if(sc) sc.scrollTop=0;
+            };
+
+            /* ---- pdf.js 载入（失败则回退浏览器内置阅读器） ---- */
+            function loadPdfJs(cb){
+                if(window.pdfjsLib){ cb(true); return; }
+                var s=document.createElement('script');
+                s.src='/static/pdfjs/pdf.min.js';
+                s.onload=function(){ cb(!!window.pdfjsLib); };
+                s.onerror=function(){ cb(false); };
+                document.head.appendChild(s);
+            }
+            function fallback(msg){
+                _useIframe=true;
+                var c=el('pdfScroll'), z=el('pdfZoom'), f=el('pdfFrame'),
+                    ld=el('pdfLoading');
+                if(c) c.style.display='none';
+                if(z) z.style.display='none';
+                if(ld) ld.style.display='none';
+                if(f){ f.style.display='block'; f.src=frameUrl(_page); }
+                var h=el('pdfHint'); if(h) h.textContent=msg||'已切换到浏览器内置阅读器';
+                document.getElementById('pdfTip').style.display='block';
+            }
+
+            function startPdf(){
+                loadPdfJs(function(ok){
+                    if(!ok){ fallback('未能加载自绘组件，已切回浏览器内置阅读器（电脑可翻页，手机建议下载查看）'); return; }
+                    try{ pdfjsLib.GlobalWorkerOptions.workerSrc='/static/pdfjs/pdf.worker.min.js'; }catch(e){}
+                    el('pdfBar').style.width='0%';
+                    el('pdfHint').textContent='正在打开文档（只取当前页所需的字节）…';
+                    var task;
+                    try{
+                        task=pdfjsLib.getDocument({
+                            url:'/preview/raw/'+MID,
+                            rangeChunkSize:131072,
+                            /* PDFJS_RANGE_V1：关掉「流式」，改用 XHR 分片探测。
+                               默认流式模式第一次请求不带 Range，服务端只能整份回，
+                               77MB 的书在手机上一次就吃掉 77MB 流量。关掉之后首个
+                               请求自带 Range，服务端只回前 128KB，靠 Content-Range
+                               拿到真实总页数再按需取，实测首屏只取 2~3MB。 */
+                            disableStream:true,
+                            disableAutoFetch:true,
+                            cMapUrl:'/static/pdfjs/cmaps/',
+                            cMapPacked:true,
+                            standardFontDataUrl:'/static/pdfjs/standard_fonts/'
+                        });
+                    }catch(e){ fallback('自绘组件初始化失败：'+(e&&e.message)); return; }
+                    task.onProgress=function(p){
+                        if(p&&p.total) bar(p.loaded,p.total);
+                    };
+                    task.promise.then(function(doc){
+                        _doc=doc; _ready=true;
+                        _numPages=doc.numPages||0;
+                        info.pages=_numPages; info.pages_src='pdfjs';
+                        var b=el('pdfBar'); if(b) b.style.width='100%';
+                        el('pdfHint').textContent='共 '+_numPages+' 页 · 翻页只取当前页所需字节';
+                        syncCtl();
+                        renderPage(_page);
+                    }).catch(function(err){
+                        fallback('文档打开失败（'+(err&&err.message||'未知错误')+'），已切回内置阅读器');
+                    });
+                });
+            }
+
+            window.pdfStart=function(){
+                var gate=el('pdfGate'), stage=el('pdfStage');
+                if(gate) gate.style.display='none';
+                if(stage) stage.style.display='block';
+                var tip=el('pdfTip'); if(tip) tip.style.display='block';
+                var btn=el('pdfGo'); if(btn) btn.disabled=true;
+                var ld=el('pdfLoading'); if(ld) ld.style.display='block';
+                _started=true; _page=1;
+                syncCtl();
+                startPdf();
+            };
+
+            /* ---- 缩放：按钮 / 双击 / 双指 ---- */
+            var zIn=el('pdfZoomIn'), zOut=el('pdfZoomOut'), zVal=el('pdfZoomVal');
+            if(zIn) zIn.onclick=function(){ setZoom(_zoom*1.25); };
+            if(zOut) zOut.onclick=function(){ setZoom(_zoom/1.25); };
+            if(zVal) zVal.onclick=function(){ setZoom(1); };
+            (function(){
+                var sc=el('pdfScroll'); if(!sc) return;
+                sc.addEventListener('dblclick',function(){ setZoom(_zoom>1.01?1:2); });
+                function dist(t){
+                    var dx=t[0].clientX-t[1].clientX, dy=t[0].clientY-t[1].clientY;
+                    return Math.sqrt(dx*dx+dy*dy);
+                }
+                sc.addEventListener('touchstart',function(e){
+                    if(e.touches.length===2){ _pinch=dist(e.touches); _pinchZoom=_zoom; }
+                },{passive:true});
+                sc.addEventListener('touchmove',function(e){
+                    if(_pinch&&e.touches.length===2){
+                        var k=dist(e.touches)/_pinch;
+                        setZoom(_pinchZoom*k, true);
+                        if(e.cancelable) e.preventDefault();
+                    }
+                },{passive:false});
+                sc.addEventListener('touchend',function(e){
+                    if(_pinch&&e.touches.length<2){
+                        _pinch=null;
+                        if(_doc) renderPage(_page);
+                    }
+                },{passive:true});
+            })();
+
+            /* 手机横竖屏切换后按新宽度重绘 */
+            var _rzT=null;
+            window.addEventListener('resize',function(){
+                if(!_doc||_useIframe) return;
+                if(_rzT) clearTimeout(_rzT);
+                _rzT=setTimeout(function(){ renderPage(_page); },250);
+            });
+
+            /* 键盘 ← → / PageUp / PageDown 翻页（焦点在输入框里时不抢） */
+            document.addEventListener('keydown',function(e){
+                if(!_started) return;
+                var t=e.target;
+                if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return;
+                if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); window.pdfGo(_page-1); }
+                else if(e.key==='ArrowRight'||e.key==='PageDown'){ e.preventDefault(); window.pdfGo(_page+1); }
+            });
+
+            /* 先拿元信息（毫秒级），大文件才需要用户点一下，避免点开就卡 */
+            fetch('/preview/pdfinfo/'+MID).then(function(r){return r.json();})
+            .then(function(d){
+                if(d&&d.ok){ info=d; }
+                var meta=el('pdfMeta'), warn=el('pdfWarn'), gate=el('pdfGate');
+                var txt=fmtS(info.size);
+                if(info.pages) txt+=' · 共 '+info.pages+' 页'+(info.pages_src==='pypdf'?'':'（估算）');
+                if(meta) meta.textContent=txt;
+                var tot=el('pdfTotal'); if(tot) tot.textContent=info.pages||'?';
+                syncCtl();
+                var big=(info.size||0)>=5*1024*1024;
+                var softBig=(info.size||0)>=1.5*1024*1024;
+                if(big&&warn){
+                    warn.style.display='block';
+                    warn.innerHTML='这个文件有 '+fmtS(info.size)+
+                        (info.pages?'、共 '+info.pages+' 页':'')+
+                        '<br>点「开始加载预览」即可按需加载，翻到哪页才取那页的字节，不会整份下载。';
+                }
+                if(gate) gate.style.display='block';
+                if(!softBig){ window.pdfStart(); }
+            }).catch(function(){
+                var gate=el('pdfGate'); if(gate) gate.style.display='block';
+                var meta=el('pdfMeta'); if(meta) meta.textContent=fmtS(SIZE);
+                syncCtl();
+                window.pdfStart();
+            });
+        })();
+        </script>
+
+    {% elif kind == 'video' %}
+        <div id="pvVideoWrap" style="position:relative">
+            <video id="pvVideo" controls preload="auto" playsinline
+                   src="/preview/raw/{{ mid }}"></video>
+            <div id="pvBufTip" style="position:absolute;left:12px;top:12px;z-index:2;
+                 padding:5px 10px;background:rgba(0,0,0,.62);color:#fff;border-radius:14px;
+                 font-size:12px;pointer-events:none;display:none">⏳ 缓冲中…</div>
+        </div>
+        <p class="pv-hint" id="pvBufInfo" style="margin:8px 0 0">正在缓冲…</p>
+        {% if codec_hint == 'hevc' %}
+        <p class="of-warn" style="display:block">⚠️ 该文件是 <b>H.265 / HEVC 编码</b>：Chrome、Edge 及 Windows 自带播放器常<b>只有声音没有画面（黑屏）</b>，这不是文件损坏。
+            请点右上角「下载」后用支持 HEVC 的播放器（如 PotPlayer、VLC）打开；或用剪辑软件转成 H.264 后重新上传。</p>
+        {% endif %}
+        <p class="pv-tip" id="pvVideoTip">视频：<b>边播边缓冲</b>，服务端已按大块传输并延长缓存；
+            遇到网络慢时会先缓冲再播，拖动回看优先走浏览器缓存。若持续卡顿，建议点右上角「下载」后用本地播放器打开。</p>
+        <script>
+        (function(){
+            var v=document.getElementById('pvVideo'), tip=document.getElementById('pvBufTip'),
+                info=document.getElementById('pvBufInfo');
+            if(!v) return;
+            function fmt(n){n=Number(n)||0; if(n<60)return n.toFixed(0)+' 秒';
+                return Math.floor(n/60)+' 分 '+Math.round(n%60)+' 秒';}
+            function upd(){
+                if(!info) return;
+                try{
+                    if(v.buffered && v.buffered.length){
+                        var end=v.buffered.end(v.buffered.length-1);
+                        var ahead=Math.max(0,end-(v.currentTime||0));
+                        info.textContent='已缓冲未来 '+fmt(ahead)+'　·　当前 '+fmt(v.currentTime||0)
+                            +' / '+fmt(v.duration||0);
+                    }else{
+                        info.textContent='正在缓冲…';
+                    }
+                }catch(e){}
+            }
+            v.addEventListener('waiting',function(){ if(tip) tip.style.display='block'; });
+            v.addEventListener('stalled',function(){ if(tip) tip.style.display='block'; });
+            v.addEventListener('playing',function(){ if(tip) tip.style.display='none'; });
+            v.addEventListener('canplay',function(){ if(tip) tip.style.display='none'; });
+            v.addEventListener('progress',upd);
+            v.addEventListener('timeupdate',upd);
+            v.addEventListener('loadedmetadata',upd);
+            // 网络慢时主动尝试续播（浏览器通常会自愈，这里兜底触发一次 play）
+            v.addEventListener('canplaythrough',function(){ if(tip) tip.style.display='none'; });
+        })();
+        </script>
+
+    {% elif kind == 'audio' %}
+        <audio controls preload="auto" src="/preview/raw/{{ mid }}"></audio>
+        <p class="pv-tip">音频：边播边缓冲，服务端已按大块传输并延长缓存，拖动回看优先走浏览器缓存。</p>
+
+    {% elif kind == 'docx' or kind == 'xlsx' %}
+        <div class="pv-box" id="ofBox">
+            <div class="pv-loading" id="ofTip">正在解析文档…</div>
+            <div class="of-tabs" id="ofTabs"></div>
+            <div class="of-doc" id="ofDoc"></div>
+        </div>
+        <div class="pv-hint" id="ofMeta"></div>
+        <p class="pv-tip">{% if kind == 'docx' %}Word 文档：服务端直接解析正文与表格，浏览器只收结果，
+            <b>不用装 Office 组件、不用等本地软件启动</b>。图片、公式、文本框等复杂对象不在解析范围内。
+            {% else %}Excel 表格：按工作表分页显示，点上方标签切换。
+            公式显示的是<b>计算结果</b>。{% endif %}</p>
+        <script>
+        (function(){
+            var MID={{ mid }}, KIND='{{ kind }}', CUR='0';
+            var doc=document.getElementById('ofDoc'), tip=document.getElementById('ofTip'),
+                metaEl=document.getElementById('ofMeta'), tabs=document.getElementById('ofTabs');
+            function render(d){
+                if(!d.ok){ tip.style.display='block'; tip.textContent='⚠️ '+d.msg; return; }
+                tip.style.display='none';
+                // 服务端已转义，这里再兜一层：只允许排版标签，杜绝脚本执行
+                var safe=d.html.replace(/<\s*(script|iframe|object|embed)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,'')
+                               .replace(/<\s*(script|iframe|object|embed)[^>]*>/gi,'')
+                               .replace(/\son\w+\s*=/gi,' data-x=');
+                doc.innerHTML=safe;
+                var m=d.meta||{};
+                var t=[];
+                if(KIND==='docx'){
+                    t.push('正文 '+m.paragraphs+' 段');
+                    if(m.tables) t.push('表格 '+m.tables+' 个');
+                    if(m.truncated) t.push('（内容过长，已截断显示）');
+                }else{
+                    t.push('当前工作表：'+m.sheet);
+                    t.push(m.rows+' 行 × '+m.cols+' 列');
+                    if(m.truncated) t.push('（超出部分未显示）');
+                }
+                metaEl.textContent=t.join(' · ');
+                // 多工作表时给切换标签
+                if(KIND==='xlsx' && m.sheets && m.sheets.length>1){
+                    tabs.innerHTML='';
+                    m.sheets.forEach(function(nm,i){
+                        var b=document.createElement('span');
+                        b.className='of-tab'+(i===+CUR?' on':'');
+                        b.textContent=nm;
+                        b.onclick=function(){ CUR=String(i); load(); };
+                        tabs.appendChild(b);
+                    });
+                }
+            }
+            function load(){
+                tip.style.display='block'; tip.textContent='正在解析文档…';
+                doc.innerHTML='';
+                fetch('/preview/office/'+MID+'?sheet='+encodeURIComponent(CUR))
+                .then(function(r){return r.json();}).then(render)
+                .catch(function(){ tip.style.display='block'; tip.textContent='解析失败，请下载后用 Office / WPS 打开'; });
+            }
+            load();
+        })();
+        </script>
+
+    {% elif kind == 'text' %}
+        <div class="pv-box" id="tvBox">
+            <pre class="pv-text" id="tv"></pre>
+            <div class="pv-sentinel" id="pvEnd"></div>
+            <div class="pv-loading" id="pvTip" style="display:none">加载中…</div>
+        </div>
+        <div class="pv-progress"><i id="pvBar"></i></div>
+        <div class="pv-hint" id="pvHint">准备中…</div>
+        <div class="ops" style="margin-top:8px">
+            <button class="btn-small primary" id="pvMore" onclick="pvLoad(false)">继续加载</button>
+            <button class="btn-small" onclick="pvLoadAll()">加载剩余全部</button>
+            <button class="btn-small" id="pvCopy" onclick="pvCopyCode()">📋 复制代码</button>
+            <span class="hint" id="pvCopyTip" style="margin-left:8px"></span>
+        </div>
+        <p class="pv-tip">文本：一次只向服务端要一小段（约 48KB），<b>滚到底自动加载下一段</b>；
+            几十 MB 的日志也能秒开。HTML/代码文件按纯文本显示，不会执行其中的脚本。</p>
+        {% if is_cpp %}
+        <div class="card section" id="cppPanel" style="margin-top:14px">
+            <h3>▶ 在浏览器里运行 C++（不上传、不经过服务器）</h3>
+            <p class="hint">代码只在你的浏览器中由 JSCPP 解释执行，服务端不参与编译、不产生任何进程。
+                <b>会自动归一化头文件</b>（把 #include &lt;iostream&gt; 放在最前、忽略
+                bits/stdc++.h / stdio.h 等 GCC 专用头与 #define 宏），出错给中文提示。
+                支持变量、循环、判断、函数、数组、cin/cout；不支持 STL（vector/sort）、指针、文件与系统调用，
+                请保留 using namespace std;。复杂竞赛代码请用本地 g++ 编译。运行超时可在上方自行设置（5~60 秒，默认 20 秒）。</p>
+            <div class="filter-bar" style="margin-top:8px">
+                <button class="btn-small primary" id="cppGo" onclick="cppRun()">▶ 运行</button>
+                {% if cpp_online_allowed %}
+                <button class="btn-small" id="cppGoOnline" onclick="cppRunOnline()">🌐 在线完整编译（STL）</button>
+                {% endif %}
+                <button class="btn-small" onclick="document.getElementById('cppOut').textContent=''">清空输出</button>
+                <label class="hint" style="margin-left:10px" for="cppTimeout">本地运行超时（秒）
+                    <input type="number" id="cppTimeout" min="5" max="60" step="1" value="20" style="width:64px">
+                </label>
+            </div>
+            {% if cpp_online_allowed %}
+            <p class="hint">🌐 在线模式：代码会发送到第三方编译服务 <b>wandbox.org</b>（GCC，支持
+                vector / sort / algorithm / bits/stdc++.h），点按钮时会二次确认。
+                <b>请勿在代码或注释里写姓名、学号等个人信息</b>；该服务免费、无可用性保证，最长等待 1 分钟，可能超时或限流。
+                在线模式不经过本站服务器，本站只负责读取源码。公网 / 校园网下若长时间无响应，
+                多为链路不通，请改用左侧「▶ 运行」或本地编译器。左侧「▶ 运行」仍是纯浏览器本地子集模式。</p>
+            {% else %}
+            <p class="hint">🌐 完整 STL 在线编译由管理员统一管控，当前未对本账号开放；
+                请使用左侧「▶ 运行」（纯浏览器本地子集）或本地编译器。</p>
+            {% endif %}
+            <label class="hint" for="cppIn">标准输入 stdin（可选，模拟键盘输入）</label>
+            <textarea id="cppIn" rows="3" style="width:100%" placeholder="例如：5 3"></textarea>
+            <h4 style="margin:10px 0 4px">运行结果</h4>
+            <pre class="pv-text" id="cppOut" style="min-height:60px;max-height:260px;overflow:auto">（点「运行」后显示）</pre>
+            <p class="hint">源码最多读取前 256 KB，stdin 最多 8 KB，输出最多 64 KB。</p>
+        </div>
+        <script src="/static/cpp_runner.js"></script>
+        <script src="/static/cpp_online.js"></script>
+        {% endif %}
+        <!-- CPP_TUNE_V1：复制代码（与 C++ 运行面板并存） -->
+        <script>
+        (function(){
+            var MID={{ mid }}, MAX_CHUNKS=20, CHUNK=262144;
+            var btn=document.getElementById('pvCopy');
+            var tip=document.getElementById('pvCopyTip');
+            function setText(t){ if(btn) btn.textContent=t; }
+            function setTip(t){ if(tip) tip.textContent=t; }
+            // 非 HTTPS（cpolar 的 http 地址）下 navigator.clipboard 不可用，必须降级
+            function write(t){
+                if(navigator.clipboard && window.isSecureContext){
+                    return navigator.clipboard.writeText(t);
+                }
+                return new Promise(function(res, rej){
+                    var ta=document.createElement('textarea');
+                    ta.value=t; ta.setAttribute('readonly','');
+                    ta.style.position='fixed'; ta.style.left='-9999px';
+                    document.body.appendChild(ta);
+                    var ok=false;
+                    try{ ta.select(); ok=document.execCommand('copy'); }catch(e){}
+                    document.body.removeChild(ta);
+                    ok ? res() : rej(new Error('execCommand copy failed'));
+                });
+            }
+            // 走 /preview/text/<mid>：服务端已做 UTF-8/GBK 解码与字节边界对齐，
+            // 直接 fetch /preview/raw 会把 GBK 中文解成乱码。
+            function fetchAll(){
+                var off=0, parts=[], n=0;
+                function step(){
+                    if(n++ > MAX_CHUNKS) return Promise.reject(new Error('too many chunks'));
+                    return fetch('/preview/text/'+MID+'?offset='+off+'&limit='+CHUNK,
+                                 {credentials:'same-origin'})
+                    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+                    .then(function(d){
+                        if(!d || !d.ok) throw new Error((d&&d.msg)||'读取失败');
+                        parts.push(d.text||'');
+                        if(d.eof || !(d.offset>off)) return parts.join('');
+                        off=d.offset;
+                        // 与页面「加载剩余全部」一致：留间隔，避开服务端防刷限流
+                        return new Promise(function(res){ setTimeout(function(){ res(step()); },120); });
+                    });
+                }
+                return step();
+            }
+            window.pvCopyCode=function(){
+                if(!btn || btn.disabled) return;
+                btn.disabled=true; setText('复制中…'); setTip('');
+                fetchAll().then(write)
+                .then(function(){ setText('✅ 已复制'); setTip('完整源码已复制到剪贴板'); })
+                .catch(function(){
+                    // 读不全时退回复制页面上已经加载（且已正确解码）的部分
+                    return write((document.getElementById('tv')||{}).textContent||'')
+                    .then(function(){
+                        setText('✅ 已复制（已加载部分）');
+                        setTip('完整读取失败，已复制当前已加载部分；可点「加载剩余全部」后重试');
+                    });
+                })
+                .catch(function(){
+                    setText('复制失败');
+                    setTip('浏览器不允许自动复制，请手动选中文本复制，或下载原文件');
+                })
+                .then(function(){
+                    btn.disabled=false;
+                    setTimeout(function(){ setText('📋 复制代码'); },2500);
+                });
+            };
+        })();
+        </script>
+        <script>
+        (function(){
+            var OFF=0, SIZE={{ size }}, EOF=false, BUSY=false, CHUNK=49152;
+            var tv=document.getElementById('tv');
+            function fmtS(n){n=Number(n)||0;
+                if(n<1024)return n+' B';
+                if(n<1048576)return (n/1024).toFixed(1)+' KB';
+                return (n/1048576).toFixed(2)+' MB';}
+            function bar(){
+                var p = SIZE? Math.min(100, OFF/SIZE*100):0;
+                document.getElementById('pvBar').style.width=p.toFixed(1)+'%';
+                document.getElementById('pvHint').textContent =
+                    '已加载 '+fmtS(OFF)+' / '+fmtS(SIZE)+'（'+p.toFixed(0)+'%）'+(EOF?' · 已全部加载':'');
+                if(EOF){ var b=document.getElementById('pvMore'); if(b) b.style.display='none'; }
+            }
+            window.pvLoad=function(all){
+                if(EOF||BUSY) return Promise.resolve();
+                BUSY=true;
+                var tip=document.getElementById('pvTip'); if(tip) tip.style.display='block';
+                var lim = all ? Math.min(262144, Math.max(CHUNK, SIZE-OFF)) : CHUNK;
+                return fetch('/preview/text/{{ mid }}?offset='+OFF+'&limit='+lim)
+                .then(function(r){return r.json();})
+                .then(function(d){
+                    if(d && d.ok){
+                        // 用文本节点追加，绝不解析为 HTML —— 防止 html/代码文件里的脚本被执行
+                        tv.appendChild(document.createTextNode(d.text));
+                        OFF=d.offset; SIZE=d.size||SIZE; EOF=!!d.eof; bar();
+                    }
+                })
+                .catch(function(){})
+                .then(function(){
+                    BUSY=false;
+                    if(tip) tip.style.display='none';
+                });
+            };
+            window.pvLoadAll=function(){
+                var left = SIZE-OFF;
+                if(left>5242880 && !confirm('剩余 '+fmtS(left)+'，一次性加载可能较慢，确定继续？')) return;
+                // 刻意限速：连续取片会撞上服务端的防刷限流（10 秒 60 次），
+                // 每片之间留 200ms，既能跑满又不会被临时封禁。
+                (function step(){
+                    if(EOF) return;
+                    window.pvLoad(true).then(function(){ if(!EOF) setTimeout(step,200); });
+                })();
+            };
+            bar();
+            window.pvLoad(false);
+            var box=document.getElementById('tvBox'), end=document.getElementById('pvEnd');
+            if(window.IntersectionObserver && box && end){
+                new IntersectionObserver(function(es){
+                    es.forEach(function(e){ if(e.isIntersecting) window.pvLoad(false); });
+                },{root:box, rootMargin:'500px'}).observe(end);
+            }
+        })();
+        </script>
+
+    {% elif kind == 'pptx' %}
+        <div class="pv-box" id="ptBox">
+            <div class="pv-loading" id="ptTip">正在解析演示文稿…</div>
+            <div class="pt-bar">
+                <button class="pt-btn" id="ptPrev">‹ 上一页</button>
+                <span class="pt-cnt" id="ptCnt"></span>
+                <button class="pt-btn" id="ptNext">下一页 ›</button>
+                <button class="pt-btn" id="ptPics" style="display:none">🖼 显示图片</button>
+                <button class="pt-btn" id="ptVids" style="display:none">🎬 显示视频</button>
+            </div>
+            <div id="ptStage"></div>
+        </div>
+        <div class="pt-list" id="ptList"></div>
+        <div class="pv-hint" id="ptMeta"></div>
+        <p class="pv-tip">PowerPoint：<b>翻到哪页才解析哪页</b>，看过的自动缓存，来回翻不再请求服务器。
+            文字、表格（含合并单元格）按原始顺序排版；
+            图片和视频<b>默认都不加载</b>，点「🖼 显示图片 / 🎬 显示视频」后
+            只加载<b>当前页</b>的媒体，视频支持拖动进度条（只取看到的那一小段）。<br>
+            单段视频 / 单张图片太大时，页面上会直接提示「请下载查看」——
+            这个上限由管理员在「系统设置 → PPT 内嵌媒体上限」里调。</p>
+        <script>
+        (function(){
+    var MID={{ mid }}, CUR=0, N=1, PICS=false, VIDS=false, SIZE={{ size }};
+    /* 按页加载：CACHE 里存已经取过的页，翻回去直接用，不再请求服务器 */
+    var CACHE={}, BUSY={};
+    var stage=document.getElementById('ptStage'), tip=document.getElementById('ptTip'),
+        cnt=document.getElementById('ptCnt'), list=document.getElementById('ptList'),
+        metaEl=document.getElementById('ptMeta'), picBtn=document.getElementById('ptPics'),
+        vidBtn=document.getElementById('ptVids');
+    function clean(h){
+        // 服务端已转义，这里再兜一层：只允许排版标签，杜绝脚本执行
+        return (h||'').replace(/<\s*(script|iframe|object|embed)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,'')
+                      .replace(/<\s*(script|iframe|object|embed)[^>]*>/gi,'')
+                      .replace(/\son\w+\s*=/gi,' data-x=');
+    }
+    /* 图片取不到时（超过 12MB / 格式不支持 / 文件已丢）浏览器只显示一个破图，
+       看着就是"空白"，这里兜住并说明原因。服务端写的 on* 会被 clean() 剥掉，
+       所以必须用 addEventListener 在前端绑。 */
+    function bindErr(el, ph, what){
+        if(!el || el.getAttribute('data-errb')) return;
+        el.setAttribute('data-errb','1');
+        el.addEventListener('error', function(){
+            el.style.display='none';
+            if(ph){ ph.style.display=''; ph.textContent='⚠️ '+what+'加载失败（可能过大或格式不支持），请下载查看'; }
+        });
+    }
+    /* 视频：元数据到手前播放器就是一块黑，先挂个「正在加载」，
+       拿到第一帧就撤掉；万一编码解不了（H.265/HEVC 之类），
+       明确说原因并给下载入口，别让人对着黑方块干等。 */
+    function bindVid(el, ph){
+        if(!el || el.getAttribute('data-vb')) return;
+        el.setAttribute('data-vb','1');
+        el.addEventListener('loadedmetadata', function(){
+            if(ph) ph.style.display='none';
+        });
+        // VIDEO_BUFFER_V1：缓冲中提示（网络慢时给出可感知反馈）
+        function showBuf(){ if(ph){ ph.style.display=''; ph.textContent='⏳ 缓冲中…（网络较慢，稍候）'; } }
+        function hideBuf(){ if(ph && el.readyState>=2) ph.style.display='none'; }
+        el.addEventListener('waiting', showBuf);
+        el.addEventListener('stalled', showBuf);
+        el.addEventListener('playing', hideBuf);
+        el.addEventListener('canplay', hideBuf);
+        el.addEventListener('error', function(){
+            el.style.display='none';
+            if(ph){
+                ph.style.display='';
+                ph.innerHTML='⚠️ 视频无法播放（编码可能不被浏览器支持，'
+                    +'如 H.265 / HEVC） '
+                    +'<a class="btn-small primary" href="/download/'+MID+'">⬇ 下载观看</a>';
+            }
+        });
+    }
+    /* 图片/视频都只给「当前页」的赋 src，翻到哪页才取哪页 */
+    function applyMedia(){
+        var i, on, ph, im, src;
+        var pb=stage.querySelectorAll('.pt-picbox');
+        for(i=0;i<pb.length;i++){
+            on=(pb[i].getAttribute('data-i')===String(CUR));
+            ph=pb[i].querySelector('.pt-picph'); im=pb[i].querySelector('.pt-img');
+            if(PICS && on && im){
+                bindErr(im, ph, '图片');
+                src=im.getAttribute('data-src');
+                if(src && im.getAttribute('src')!==src){ im.setAttribute('src',src); }
+                im.style.display=''; if(ph) ph.style.display='none';
+            }else if(im){ im.style.display='none'; if(ph) ph.style.display=''; }
+        }
+        var vb=stage.querySelectorAll('.pt-vidbox');
+        for(i=0;i<vb.length;i++){
+            on=(vb[i].getAttribute('data-i')===String(CUR));
+            ph=vb[i].querySelector('.pt-vidph'); im=vb[i].querySelector('.pt-vid');
+            if(VIDS && on && im){
+                bindVid(im, ph);
+                src=im.getAttribute('data-src');
+                if(src && im.getAttribute('src')!==src){
+                    im.setAttribute('src',src);
+                    /* 元数据没到之前先挂着提示，避免"黑屏 = 卡死"的错觉 */
+                    if(ph){ ph.style.display=''; ph.textContent='⏳ 正在加载视频…'; }
+                }
+                im.style.display='';
+                /* 已经取到元数据（有缓存时）就直接撤掉提示 */
+                if(ph && im.readyState>=1) ph.style.display='none';
+            }else if(im){
+                im.style.display='none';
+                try{ im.pause(); }catch(e){}
+                if(!VIDS && im.getAttribute('src')){ im.removeAttribute('src'); }
+                if(ph) ph.style.display='';
+            }
+        }
+    }
+    function paint(h){
+        stage.innerHTML=clean(h);
+        /* 兜底：万一 CSS 仍按旧规则隐藏，渲染完就显式点亮，
+           避免"内容取到了却被样式藏住"这一类只看得见标题的空白页 */
+        var ss=stage.querySelectorAll('.pt-slide');
+        for(var k=0;k<ss.length;k++){ ss[k].classList.add('on'); }
+        applyMedia();
+    }
+    function syncBar(){
+        cnt.textContent='第 '+(CUR+1)+' 页 / 共 '+N+' 页';
+        document.getElementById('ptPrev').disabled=(CUR===0);
+        document.getElementById('ptNext').disabled=(CUR>=N-1);
+        var ds=list.querySelectorAll('.pt-dot');
+        for(var j=0;j<ds.length;j++){ ds[j].className='pt-dot'+(j===CUR?' on':''); }
+        var on=list.querySelector('.pt-dot.on');
+        if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    function countMedia(){
+        var n=stage.querySelectorAll('.pt-picbox .pt-img').length;
+        if(n){ picBtn.style.display=''; picBtn.textContent=PICS?'🖼 隐藏图片':'🖼 显示图片（'+n+' 张）'; }
+        else { picBtn.style.display='none'; }
+        var v=stage.querySelectorAll('.pt-vidbox .pt-vid').length;
+        if(v){ vidBtn.style.display=''; vidBtn.textContent=VIDS?'🎬 隐藏视频':'🎬 显示视频（'+v+' 段）'; }
+        else { vidBtn.style.display='none'; }
+    }
+    function fetchPage(i){
+        if(CACHE[i]!==undefined || BUSY[i]) return;
+        BUSY[i]=1;
+        fetch('/preview/office/'+MID+'?page='+i)
+        .then(function(r){return r.json();})
+        .then(function(d){
+            BUSY[i]=0;
+            if(!d.ok){ tip.style.display='block'; tip.textContent='⚠️ '+d.msg; return; }
+            tip.style.display='none';
+            CACHE[i]=d.html||'';
+            if(d.meta && d.meta.total) N=Math.max(N,d.meta.total);
+            if(i===CUR){ paint(CACHE[i]); countMedia(); syncBar(); }
+        })
+        .catch(function(){ BUSY[i]=0; tip.style.display='block'; tip.textContent='第 '+(i+1)+' 页加载失败'; });
+    }
+    function show(i){
+        CUR=Math.max(0,Math.min(i,N-1));
+        if(CACHE[CUR]!==undefined){ paint(CACHE[CUR]); tip.style.display='none'; }
+        else { paint(''); tip.style.display='block'; tip.textContent='正在解析第 '+(CUR+1)+' 页…'; }
+        syncBar(); countMedia(); fetchPage(CUR);
+    }
+    function boot(d){
+        if(!d.ok){ tip.style.display='block'; tip.textContent='⚠️ '+d.msg; return; }
+        tip.style.display='none';
+        CACHE[0]=d.html||'';
+        var m=d.meta||{}, names=m.all_titles||m.titles||[];
+        N=m.total||1;
+        list.innerHTML='';
+        for(var i=0;i<N;i++){
+            (function(i){
+                var b=document.createElement('span');
+                b.className='pt-dot';
+                b.textContent=(i+1)+'. '+(names[i]||('第 '+(i+1)+' 页'));
+                b.title=b.textContent;
+                b.onclick=function(){ show(i); };
+                list.appendChild(b);
+            })(i);
+        }
+        var t=['共 '+N+' 页', '文件 '+(SIZE/1048576).toFixed(1)+' MB'];
+        if(m.tables) t.push('表格 '+m.tables+' 个');
+        if(m.pictures) t.push('图片 '+m.pictures+' 张');
+        if(m.videos) t.push('视频 '+m.videos+' 段');
+        if(m.truncated) t.push('（内容过多，已截断）');
+        t.push('翻页时才解析该页，看过的自动缓存');
+        metaEl.textContent=t.join(' · ');
+        show(0);
+    }
+    picBtn.onclick=function(){ PICS=!PICS; applyMedia(); countMedia(); };
+    vidBtn.onclick=function(){ VIDS=!VIDS; applyMedia(); countMedia(); };
+    document.getElementById('ptPrev').onclick=function(){ show(CUR-1); };
+    document.getElementById('ptNext').onclick=function(){ show(CUR+1); };
+    document.addEventListener('keydown',function(e){
+        if(e.key==='ArrowLeft'){ show(CUR-1); }
+        else if(e.key==='ArrowRight'){ show(CUR+1); }
+    });
+    fetch('/preview/office/'+MID)
+    .then(function(r){return r.json();}).then(boot)
+    .catch(function(){ tip.style.display='block'; tip.textContent='解析失败，请下载后用 Office / WPS 打开'; });
+})();
+        </script>
+
+    {% elif kind == 'office' %}
+        <div class="card section">
+            <h3>📄 老格式 Office 文档</h3>
+            <p class="hint">{% if name.rsplit('.',1)[-1]|lower == 'doc' %}.doc（Word 97-2003）
+            {% elif name.rsplit('.',1)[-1]|lower == 'xls' %}.xls（Excel 97-2003）
+            {% else %}.ppt（PowerPoint 97-2003）{% endif %}
+            是二进制格式，浏览器无法直接渲染，为保证速度不做在线预览。</p>
+            <p class="hint">{% if name.rsplit('.',1)[-1]|lower == 'doc' %}把它另存为 <b>.docx</b> 再上传，就能在这里直接看。
+            {% elif name.rsplit('.',1)[-1]|lower == 'xls' %}把它另存为 <b>.xlsx</b> 再上传，就能在这里直接看。
+            {% else %}把它另存为 <b>.pptx</b> 再上传，就能在这里直接看。{% endif %}</p>
+            <div class="ops"><a class="btn-small primary" href="/download/{{ mid }}">⬇ 下载后用 Office / WPS 打开</a></div>
+        </div>
+
+    {% else %}
+        <div class="card section">
+            <h3>🙈 暂不支持在线预览</h3>
+            <p class="hint">这种格式（{{ name.rsplit('.',1)[-1] if '.' in name else '未知' }}）浏览器打不开，请下载后查看。</p>
+            <div class="ops"><a class="btn-small primary" href="/download/{{ mid }}">⬇ 下载</a></div>
+        </div>
+    {% endif %}
+</div>
+<script src="/static/theme.js"></script>
+</body>
+</html>

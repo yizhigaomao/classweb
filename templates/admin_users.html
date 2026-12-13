@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>用户管理</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>👥 用户管理</h1>
+        <div><a href="/index" class="btn-small">首页</a> <a href="/admin" class="btn-small warn">题目审核</a></div>
+    </div>
+
+    {% with m = get_flashed_messages() %}{% if m %}{% for msg in m %}<p class="error">{{ msg }}</p>{% endfor %}{% endif %}{% endwith %}
+
+    <div class="section card">
+        <h2>➕ 开通新账号</h2>
+        <form method="POST" class="add-user-form">
+            <input name="student_id" placeholder="学号（必填）" required>
+            <input name="name" placeholder="姓名/昵称">
+            <input name="password" placeholder="初始密码（默认 123456）">
+            <button>开通账号</button>
+        </form>
+        <p class="hint">公开注册已关闭，所有账号均由此处开通。初始密码建议统一为 123456，提醒同学登录后自行修改。</p>
+    </div>
+
+    <div class="section card">
+        <h2>📥 批量开通账号</h2>
+        <form method="POST" action="/admin_users/batch">
+            <p class="hint" style="margin:0 0 6px">
+                一行一个，用<b>空格 / 逗号 / 制表符</b>隔开三项：<code>学号 昵称 密码</code><br>
+                密码可省略（留空则用下方统一密码）；昵称含空格时用逗号分隔更稳妥；<code>#</code> 开头的行会被忽略。
+            </p>
+            <textarea name="batch_text" rows="10" placeholder="20250101 张&#10;三 123456&#10;20250102 李四&#10;20250103 王五 abc123&#10;# 这是注释行，不会导入" style="width:100%;font-family:monospace"></textarea>
+            <div style="margin-top:8px">
+                <input name="batch_default_pwd" placeholder="统一默认密码（默认 123456）" style="width:220px">
+                <button>批量开通</button>
+            </div>
+        </form>
+        {% if batch_created %}
+        <div style="margin-top:10px">
+            <p class="ok-text">最近一次批量开通 {{ batch_created|length }} 个账号。
+                <a href="/admin_users/batch/export" class="btn-small">导出账号表(txt)</a></p>
+            <table class="q-table">
+                <tr><th>学号</th><th>昵称</th><th>初始密码</th></tr>
+                {% for r in batch_created %}<tr><td class="mono">{{ r.sid }}</td><td>{{ r.name }}</td><td class="mono">{{ r.pwd }}</td></tr>{% endfor %}
+            </table>
+            <p class="hint">导出后请把本页结果清空或刷新，避免密码长时间停留在页面上。</p>
+        </div>
+        {% endif %}
+        <p class="hint">单次最多 500 行。学号重复或已存在的行会自动跳过，不会覆盖已有账号的密码。</p>
+    </div>
+
+    <div class="section card">
+        <h2>用户列表（{{ users|length }}）</h2>
+        <table class="q-table">
+            <tr>
+                <th class="c-id">ID</th>
+                <th>学号</th>
+                <th>昵称</th>
+                <th>状态</th>
+                <th>提交</th>
+                <th>通过</th>
+                <th>正确率</th>
+                <th>出题</th>
+                <th>操作</th>
+            </tr>
+            {% for u in users %}
+            <tr class="{% if u.banned %}banned{% endif %}">
+                <td class="c-id mono">#U{{ '%04d'|format(u.id) }}</td>
+                <td>
+                    <a href="/user/{{ u.id }}">{{ u.student_id }}</a>
+                    {% if u.student_id=='admin' %}<span class="tag admin">管理员</span>{% endif %}
+                </td>
+                <td>{{ u.name or '-' }}
+                    {% if u.student_id=='admin' %}<span class="tag admin">主管理员</span>{% endif %}
+                    {% if u.is_subadmin %}<span class="tag subadmin">副管理员</span>{% endif %}
+                    {% if u.can_publish %}<span class="tag pub">可发比赛</span>{% endif %}
+                    {% if u.can_paper %}<span class="tag subadmin">可发试卷</span>{% endif %}</td>
+                <td>{% if u.banned %}<span class="tag banned">已封禁</span>{% else %}<span class="ok-text">正常</span>{% endif %}</td>
+                <td>{{ u.times or 0 }}</td>
+                <td>{{ u.cor or 0 }}</td>
+                <td>{% if u.times %}{{ (u.cor*100/u.times)|round(1) }}%{% else %}-{% endif %}</td>
+                <td>{{ u.up or 0 }}</td>
+                <td class="ops">
+                    {% if u.student_id=='admin' %}
+                        <span class="hint">不可操作</span>
+                    {% else %}
+                        {% if u.banned %}
+                            <a href="/admin_users/{{ u.id }}/unban" class="btn-small">解封</a>
+                        {% else %}
+                            <a href="/admin_users/{{ u.id }}/ban" class="btn-small reject">封禁</a>
+                        {% endif %}
+                        <a href="/admin_users/{{ u.id }}/reset" class="btn-small warn">重置密码</a>
+                        {% if u.can_publish %}
+                            <a href="/admin_users/{{ u.id }}/revoke" class="btn-small warn">收回比赛权</a>
+                        {% else %}
+                            <a href="/admin_users/{{ u.id }}/grant" class="btn-small">授予比赛权</a>
+                        {% endif %}
+                        {% if u.can_paper %}
+                            <a href="/admin_users/{{ u.id }}/revokepaper" class="btn-small warn">收回发卷权</a>
+                        {% else %}
+                            <a href="/admin_users/{{ u.id }}/grantpaper" class="btn-small">授予发卷权</a>
+                        {% endif %}
+                        {% if u.is_subadmin %}
+                            <a href="/admin_users/{{ u.id }}/unsubadmin" class="btn-small warn">取消副管理</a>
+                        {% else %}
+                            <a href="/admin_users/{{ u.id }}/subadmin" class="btn-small">设为副管理</a>
+                        {% endif %}
+                        <a href="/admin_users/{{ u.id }}/delete" class="btn-small reject" onclick="return confirm('确定删除该用户及其答题记录？')">删除</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <p class="hint">重置密码后，该用户密码变为 123456，请提醒其尽快修改。</p>
+</div>
+<script src="/static/theme.js"></script></body>
+</html>

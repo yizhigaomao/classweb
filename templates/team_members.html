@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>成员管理 - {{ t.name }}</title><link rel="stylesheet" href="/static/style.css">
+<style>.r-owner{background:#e3f2fd;color:#1565c0}.r-admin{background:#f3e5f5;color:#6a1b9a}.r-member{background:#e8f5e9;color:#2e7d32}</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>👥 {{ t.name }} · 成员</h1>
+{% if can_manage %}<a class="btn-small" href="/team/{{ tid }}/requests">📨 加入申请（{{ pend_cnt }}）</a>{% endif %}
+{% if can_manage %}<a class="btn-small" href="/team/{{ tid }}/guests">🎫 临时成员</a>{% endif %}
+<a href="/team/{{ tid }}" class="btn-small">← 团队主页</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+<div class="card section">
+<h3>成员列表（{{ members|length }}）</h3>
+<p class="hint">团队管理员 {{ admin_cnt }} / {{ max_admins }} 人（不含创建者）</p>
+<table class="q-table">
+<tr><th>姓名</th><th>学号</th><th>角色</th><th>加入时间</th><th>操作</th></tr>
+{% for m in members %}
+<tr>
+<td>{{ m.uname }}</td><td>{{ m.sid }}</td>
+<td>
+{% if m.role=='owner' %}<span class="tag r-owner">创建者</span>
+{% elif m.role=='admin' %}<span class="tag r-admin">团队管理员</span>
+{% else %}<span class="tag r-member">成员</span>{% endif %}
+</td>
+<td>{{ m.joined_at }}</td>
+<td>
+{% if is_owner and m.role=='member' %}
+<form method="POST" action="/team/{{ tid }}/set_admin/{{ m.user_id }}" style="display:inline">
+<button class="btn-small">设为管理员</button></form>
+{% endif %}
+{% if is_owner and m.role=='admin' %}
+<form method="POST" action="/team/{{ tid }}/unset_admin/{{ m.user_id }}" style="display:inline"
+onsubmit="return confirm('撤除「{{ m.uname }}」的团队管理员身份？')">
+<button class="btn-small">撤除管理员</button></form>
+{% endif %}
+{% if kickable.get(m.user_id) %}
+<form method="POST" action="/team/{{ tid }}/kick/{{ m.user_id }}" style="display:inline"
+onsubmit="return confirm('移除「{{ m.uname }}」？')"><button class="btn-small">移除</button></form>
+{% endif %}
+</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+{% if can_manage %}
+<div class="card section">
+<h3>➕ 直接添加成员</h3>
+<form method="POST" action="/team/{{ tid }}/add_member">
+<input name="student_id" class="answer-input" placeholder="输入学号" required style="max-width:220px">
+<button class="btn-small primary">添加</button>
+</form>
+<p class="hint">由你直接拉进团队，无需审核。</p>
+</div>
+{% endif %}
+
+<div class="card section">
+<h3>规则说明</h3>
+<ul class="hint">
+<li>加入团队需提交申请，由创建者或团队管理员审核</li>
+<li>每个团队最多 1 名创建者 + {{ max_admins }} 名团队管理员</li>
+<li>创建者可设置或撤除团队管理员，可移除包括团队管理员在内的所有成员</li>
+<li>团队管理员可处理资料、讨论和加入申请，可移除普通成员</li>
+<li>团队管理员之间不能互相移除；创建者不能被移除</li>
+</ul>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>人数已满</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.pf{max-width:480px;margin:9vh auto;background:#fff;border:1px solid #f0d9a8;border-radius:14px;
+  padding:34px 30px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.1)}
+.pf h1{margin:0 0 12px;color:#8a4b16;font-size:22px}
+.pf p{color:#7a6a52;font-size:14px;line-height:1.8;margin:0 0 20px}
+</style></head>
+<body>
+<div class="pf">
+  <h1>⏳ 当前使用人数已满</h1>
+  <p>《{{ h.title }}》同时最多容纳 <b>{{ maxc }}</b> 位访客，目前已有 {{ online }} 人正在使用。<br>
+  你已进入排队，<b id="cd">6</b> 秒后自动重试；有人退出后会自动进入，无需一直刷新。<br>
+  如果你有网站账号，登录后从站内打开不占名额。</p>
+  <a class="btn-small primary" href="javascript:location.reload()">🔄 立即重试</a>
+  <a class="btn-small" href="/login">🔑 登录网站账号</a>
+</div>
+<script>
+(function(){
+  var el = document.getElementById('cd'), n = 6;
+  setInterval(function(){
+    n -= 1;
+    if(el) el.textContent = n > 0 ? n : 0;
+    if(n <= 0){ location.reload(); }
+  }, 1000);
+})();
+</script>
+</body>
+</html>

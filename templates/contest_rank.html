@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>排名 - {{ c.title }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+
+<div class="container">
+    <div class="header"><h1>📊 {{ c.title }} 排名</h1><span class="meta-info">满分 {{ total_score }}</span></div>
+
+    <table class="q-table">
+        <tr>
+            <th class="c-id">名次</th>
+            <th>姓名</th>
+            <th>总分</th>
+            <th>得分率</th>
+            <th>状态</th>
+        </tr>
+        {% for r in ranks %}
+        <tr class="{% if r.cheat %}cheat-row{% endif %}">
+            <td class="c-id mono">
+                {% if r.cheat %}🚫{% elif loop.index==1 %}🥇{% elif loop.index==2 %}🥈{% elif loop.index==3 %}🥉{% else %}{{ loop.index }}{% endif %}
+            </td>
+            <td>
+                <a href="/user/{{ r.uid }}">{{ r.uname }}</a>
+                {% if r.cheat %}<span class="tag cheat" title="{{ r.cheat_reason or '' }}">作弊</span>{% endif %}
+            </td>
+            <td>
+                {% if r.cheat %}
+                    <b class="cheat-score">-1</b>
+                {% else %}
+                    <b class="ac">{{ r.total or 0 }}</b>
+                {% endif %}
+            </td>
+            <td>
+                {% if r.cheat %}-{% elif total_score %}{{ ((r.total or 0)*100/total_score)|round(1) }}%{% else %}-{% endif %}
+            </td>
+            <td>
+                {% if r.cheat %}
+                    <span class="tag cheat">成绩作废</span>
+                {% elif r.pend %}
+                    <span class="tag pending">{{ r.pend }} 题待判</span>
+                {% else %}
+                    <span class="tag ac">已评完</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">还没有人参加</td></tr>
+        {% endfor %}
+    </table>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

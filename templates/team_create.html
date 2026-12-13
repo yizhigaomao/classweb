@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>创建团队</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+<div class="header"><h1>➕ 创建团队</h1><a href="/teams" class="btn-small">← 团队列表</a></div>
+{% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+<div class="card section">
+<p class="hint">创建后你自动成为团队创建者，可管理成员、上传内部资料/题目/测试、发起内部讨论。</p>
+<form method="POST">
+<p><b>团队名称</b><br><input name="name" class="answer-input" placeholder="如：数学竞赛小组" required></p>
+<p><b>团队简介</b><br><textarea name="description" rows="3" class="answer-input" placeholder="选填"></textarea></p>
+<button class="btn primary">创建</button>
+</form>
+</div>
+</div>
+<script src="/static/theme.js"></script></body></html>

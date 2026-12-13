@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>与 {{ peer.uname }} 的私信</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+.thread{max-width:760px;margin:18px auto}
+.bub-row{display:flex;margin:10px 0;gap:8px}
+.bub-row.mine{flex-direction:row-reverse}
+.bub{max-width:72%;padding:9px 13px;border-radius:14px;background:#fff;border:1px solid #e6e8eb;font-size:14px;line-height:1.6;word-break:break-word;white-space:pre-wrap}
+.bub.mine{background:#dbeafe;border-color:#bfdbfe}
+.bub-meta{font-size:11px;color:#999;margin-top:3px}
+.report-lnk{font-size:11px;color:#c2410c;text-decoration:none;margin-left:6px}
+.compose{margin-top:16px}
+.compose textarea{width:100%;box-sizing:border-box}
+.cnt{font-size:12px;color:#999;text-align:right}
+</style></head>
+<body>
+{% include '_navbar.html' %}
+<div class="container thread">
+    <div class="header">
+        <h1>💬 与 {{ peer.uname }} 的私信</h1>
+        <div class="ops"><a href="/messages" class="btn-small">← 会话列表</a></div>
+    </div>
+    <p class="hint">消息保留 {{ keep_days }} 天，到期自动清理。请勿发送违规内容。</p>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+    <div class="card section" style="min-height:220px">
+        {% for msg in msgs %}
+        <div class="bub-row {% if msg.sender_id == me_id %}mine{% endif %}">
+            <div>
+                <div class="bub {% if msg.sender_id == me_id %}mine{% endif %}">{{ msg.content }}</div>
+                <div class="bub-meta">{{ msg.sender_name }} ｜ {{ msg.created_at }}
+                    {% if msg.sender_id != me_id %}
+                    <form method="POST" action="/message/{{ msg.id }}/report" style="display:inline">
+                        <input type="hidden" name="reason" value="违规私信内容">
+                        <button type="submit" class="report-lnk" style="background:none;border:none;cursor:pointer;padding:0">🚩举报</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <p class="empty">还没有消息，发一条开始聊天吧。</p>
+        {% endfor %}
+    </div>
+    <form method="POST" class="card section compose">
+        <textarea name="content" rows="3" maxlength="{{ max_chars }}" placeholder="输入消息（最多 {{ max_chars }} 字）..." required></textarea>
+        <div class="cnt">最多 {{ max_chars }} 字</div>
+        <button class="btn primary">发送消息</button>
+    </form>
+</div>
+<script>
+/* CHAT_ASC_V1：消息本身按「旧 → 新」正序输出，页面打开后自动滚到最底部的最新一条。
+   用户一旦自己滚过就不再打扰。 */
+(function(){
+  function toBottom(){ try{ window.scrollTo(0, document.body.scrollHeight); }catch(e){} }
+  var touched = false;
+  ['wheel','touchstart','keydown','mousedown'].forEach(function(t){
+    window.addEventListener(t, function(){ touched = true; }, {passive:true});
+  });
+  if (document.readyState === 'complete') toBottom();
+  window.addEventListener('load', toBottom);
+  requestAnimationFrame(function(){ requestAnimationFrame(toBottom); });
+  [80, 300, 800, 1500].forEach(function(ms){
+    setTimeout(function(){ if (!touched) toBottom(); }, ms);
+  });
+})();
+</script>
+<script src="/static/theme.js"></script></body>
+</html>

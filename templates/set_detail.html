@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>{{ ps.name }}</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    <div class="card section">
+        <div class="header">
+            <h1>{% if ps.is_official %}🏛️{% else %}📚{% endif %} {{ ps.name }}</h1>
+            <a href="/sets" class="btn-small">← 全部题单</a>
+        </div>
+        <p class="hint">{{ ps.description or '暂无说明' }}</p>
+        <div class="set-ops" style="margin:12px 0">
+        {% set owner_kind = 'set' %}{% set owner_id = ps.id %}{% set owner_team = ps.team_id or 0 %}{% set owner_can = (ps.owner_id == current_user.id) or current_user.is_admin %}
+            {% include '_owner_ops.html' %}
+            {% if current_user.is_admin %}<a href="/admin/announcement">📢 公告</a>
+            <form method="POST" action="/set/{{ ps.id }}/official" style="display:inline"
+                  onsubmit="return confirm('确定{{ '取消官方题单' if ps.is_official else '设为官方题单' }}？')">
+                <button type="submit" class="btn-small {% if ps.is_official %}reject{% else %}primary{% endif %}">
+                    {% if ps.is_official %}🏛️ 取消官方{% else %}⭐ 设为官方{% endif %}
+                </button>
+            </form>
+            {% endif %}
+            <a href="/set/{{ ps.id }}/exam" class="btn primary">▶️ 开始刷题</a>
+            {% if ps.is_official %}
+                {% if current_user.can_review %}<a href="/set/{{ ps.id }}/add_question" class="btn-small">➕ 添加题目</a>{% endif %}
+            {% else %}
+                {% if ps.owner_id == current_user.id or current_user.is_admin %}
+                <a href="/set/{{ ps.id }}/add_question" class="btn-small">➕ 添加题目</a>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card section">
+        <h3>题目列表（{{ questions|length }}）</h3>
+        <table class="q-table">
+            <tr><th class="c-id">ID</th><th>题目名称</th><th class="c-sub">科目</th><th class="c-diff">难度</th><th class="c-act"></th></tr>
+            {% for q in questions %}
+            <tr>
+                <td class="c-id mono">{{ fmt_qid(q.id) }}</td>
+                <td><a href="/question/{{ q.id }}">{{ q.title }}</a></td>
+                <td><span class="tag subject">{{ q.subject }}</span></td>
+                <td><span class="tag diff" style="background:{{ diff_color(q.difficulty) }}">{{ q.difficulty }}</span></td>
+                <td class="c-act">
+                    {% if ps.is_official %}
+                        {% if current_user.can_review %}<a href="/set/{{ ps.id }}/remove/{{ q.id }}" class="btn-small reject">移出</a>{% endif %}
+                    {% else %}
+                        {% if ps.owner_id == current_user.id or current_user.is_admin %}
+                        <a href="/set/{{ ps.id }}/remove/{{ q.id }}" class="btn-small reject">移出</a>{% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">该题单还没有题目</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

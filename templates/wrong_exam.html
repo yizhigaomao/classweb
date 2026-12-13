@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>考前复习 - 错题本</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css">
+<style>
+.opts label{display:block;margin:8px 0;cursor:pointer}
+.opts input[type=checkbox],.opts input[type=radio]{margin-right:6px}
+.wbar{display:flex;align-items:center;gap:8px;margin:4px 0}
+.wbar .bar{height:10px;background:#43a047;border-radius:3px}
+.hint-box{background:#fff8e1;border-left:4px solid #ffa000;padding:8px 12px;margin:10px 0}
+</style>
+<script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="container">
+    <div class="header">
+        <h1>🎯 考前复习</h1>
+        <a href="/wrong_book" class="btn-small">← 错题本</a>
+    </div>
+    {% with m = get_flashed_messages() %}{% if m %}<p class="error">{{ m[0] }}</p>{% endif %}{% endwith %}
+
+    {% if not total and not mastered_cnt %}
+    <div class="card section"><p class="empty">🎉 错题本是空的，无需复习！</p></div>
+    {% else %}
+    <div class="card section">
+        <h3>抽题规则</h3>
+        <p class="hint">
+            按<b>错误次数加权随机</b>抽取：<b>权重 = 错误次数² + 1</b>。<br>
+            错得越多的题抽中概率越高，但错题少的也有机会。<b>同一轮绝不抽到重复题</b>。
+        </p>
+        {% if dist %}
+        <table class="q-table small">
+            <tr><th>错误次数</th><th>题目数</th><th>权重</th><th>相对概率</th></tr>
+            {% for d in dist %}
+            <tr>
+                <td>{{ d.wc }} 次</td>
+                <td>{{ d.c }} 道</td>
+                <td>{{ d.wc * d.wc + 1 }}</td>
+                <td>
+                    <div class="wbar">
+                        <div class="bar" style="width:{{ [ (d.wc*d.wc+1) * 4, 200 ]|min }}px"></div>
+                        <span class="hint">×{{ ((d.wc*d.wc+1)/2)|round(1) }}</span>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        <p class="hint">「相对概率」以错 1 次为基准（1 次 = ×1.0）。</p>
+        {% endif %}
+    </div>
+
+    <div class="card section">
+        <h3>开始抽题</h3>
+        <form method="POST">
+            <div class="opts">
+                <b>抽几道：</b>
+                <label><input type="radio" name="count" value="5"> 5 道</label>
+                <label><input type="radio" name="count" value="10" checked> 10 道（推荐）</label>
+                <label><input type="radio" name="count" value="15"> 15 道</label>
+                <label><input type="radio" name="count" value="20"> 20 道</label>
+                <label><input type="radio" name="count" value="30"> 30 道</label>
+                <label><input type="radio" name="count" value="-1"> 全部（{{ total }}{% if mastered_cnt %}+{{ mastered_cnt }}已掌握{% endif %}）</label>
+            </div>
+
+            <div class="opts" style="margin-top:12px">
+                <b>模式：</b>
+                <label><input type="radio" name="mode" value="exam" checked>
+                    <b>考试模式</b> — 不显示对错，最后统一出结果（推荐考前用）</label>
+                <label><input type="radio" name="mode" value="practice">
+                    <b>练习模式</b> — 逐题即时反馈</label>
+            </div>
+
+            <div class="opts" style="margin-top:12px">
+                <b>范围：</b>
+                <label><input type="checkbox" name="include_mastered">
+                    <b>把「已掌握」的 {{ mastered_cnt }} 道题也纳入抽取</b>
+                    <span class="hint">（走完 7 阶段、标记为已掌握的题，默认不抽）</span></label>
+                {% if subjects %}
+                <label style="margin-top:6px">科目：
+                    <select name="subject">
+                        <option value="">全部科目</option>
+                        {% for s in subjects %}<option>{{ s }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% endif %}
+                <label>题型：
+                    <select name="qtype">
+                        <option value="">全部题型</option>
+                        {% for k,v in qtypes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+
+            <div class="hint-box">
+                💡 <b>什么时候勾「已掌握」？</b><br>
+                考前想<b>全面过一遍</b>（包括已经记牢的）就勾上；<br>
+                时间紧、只想<b>专攻薄弱点</b>就不勾（默认），只抽还没掌握的。
+            </div>
+
+            <button class="btn primary">🎲 开始抽题</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% include '_mathjax.html' %}
+<script src="/static/theme.js"></script></body>
+</html>

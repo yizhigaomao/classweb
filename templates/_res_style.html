@@ -1,0 +1,70 @@
+<style>
+/* 校本资源统一浅色阅读区：不随深色主题变黑，输入框一律白底深字 */
+body .res-wrap{background:#f5f7fc!important;color:#2b3245!important;border-radius:14px;
+  padding:18px 20px;box-shadow:0 6px 22px rgba(20,40,80,.10)}
+.res-wrap h1,.res-wrap h2,.res-wrap h3,.res-wrap h4{color:#1a4fa0!important}
+/* 普通文字链接保持蓝色；按钮型链接必须白字，否则与蓝底同色会「只剩图标」 */
+.res-wrap a:not(.btn):not(.btn-small){color:#1a73e8!important}
+.res-wrap a.btn,.res-wrap a.btn-small{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  text-decoration:none!important;white-space:nowrap}
+.res-wrap .btn-small.primary{background:#0f9d58!important}
+.res-wrap a.btn:hover,.res-wrap a.btn-small:hover{opacity:.88}
+.res-wrap .header h1{margin:0;font-size:22px}
+.res-wrap .header .res-ops{justify-content:flex-end}
+.res-wrap .hint,.res-wrap .muted,.res-wrap .empty{color:#6b768d!important}
+.res-wrap .card,.res-wrap .section{background:#fff!important;color:#2b3245!important;
+  border:1px solid #e2e8f2;border-radius:10px;box-shadow:0 2px 8px rgba(20,40,80,.05)}
+.res-wrap input,.res-wrap select,.res-wrap textarea{
+  background:#fff!important;color:#2b3245!important;border:1px solid #ccd6e5!important;
+  border-radius:8px;padding:9px 10px;font-size:14px;line-height:1.55}
+.res-wrap input::placeholder,.res-wrap textarea::placeholder{color:#9aa5b8!important}
+.res-wrap input:focus,.res-wrap select:focus,.res-wrap textarea:focus{
+  border-color:#1a73e8!important;outline:2px solid rgba(26,115,232,.18)}
+.res-wrap input[type=file]{padding:7px;background:#f8faff!important}
+.res-wrap input[type=checkbox],.res-wrap input[type=radio]{width:16px;height:16px;padding:0;accent-color:#1a73e8}
+.res-wrap pre.fmt,.res-wrap .help-box{background:#f7f9fd!important;color:#2b3245!important;
+  border:1px solid #e2e8f2;border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.7}
+.res-wrap form{display:block;margin:0}
+.res-wrap form.res-inline{display:inline!important;margin:0}
+.res-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.res-row .grow{flex:1;min-width:180px}
+.res-code{font-family:Consolas,monospace;background:#eaf1ff!important;color:#1a4fa0!important;
+  padding:3px 8px;border-radius:6px;letter-spacing:1px;font-size:13px}
+.res-tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:5px;
+  padding:2px 8px;font-size:12px;margin-right:5px}
+.res-tag.g{background:#e8f7ee;color:#16733f}
+.res-q{border:1px solid #e5eaf3;border-radius:10px;padding:14px 16px;margin:12px 0;background:#fff}
+.res-q .stem{font-weight:600;margin-bottom:8px;line-height:1.7}
+/* RES_NL_V1：题干来自导入文本，\n 是真实换行；保持 HTML 自动转义的同时让浏览器换行 */
+.res-stem-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.res-q .opt{display:block;font-size:14px;margin:4px 0;line-height:1.6}
+.res-opt{display:inline-block;margin:3px 14px 3px 0;font-size:14px}
+.res-q .ans{color:#15803d;font-size:13px;margin-top:8px}
+.res-q .exp{color:#5b6478;font-size:13px;margin-top:4px;line-height:1.7}
+.res-img{max-width:100%;max-height:340px;border-radius:8px;border:1px solid #e2e8f2;margin:8px 0;display:block}
+.res-thumb{width:112px;max-height:82px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f2}
+.res-paper{border:1px solid #e5eaf3;border-radius:12px;padding:16px;margin:12px 0;background:#fff;
+  display:flex;gap:14px;align-items:flex-start}
+.res-paper .meta{flex:1;min-width:0}
+.res-ops{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.res-bad{color:#d33a3a;font-weight:700}
+.res-ok{color:#14804a;font-weight:700}
+.res-picbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;
+  padding-top:10px;border-top:1px dashed #e2e8f2}
+.res-picbar input[type=file]{max-width:210px;font-size:12px}
+.res-qcard{border:1px solid #e5eaf3;border-radius:10px;padding:14px;margin:10px 0;background:#fbfcff}
+.res-qcard .f{margin:7px 0}
+.res-qcard .f>span{display:block;font-size:12.5px;color:#5b6478;margin-bottom:3px}
+.res-qcard input,.res-qcard select,.res-qcard textarea{width:100%}
+/* SUBQ_EDIT_V1：小问编辑块 */
+.subq-editor{margin:10px 0;padding:8px 10px;border:1px dashed #b9c9e8;border-radius:9px;background:#f8fbff}
+.subq-edit{border-top:1px solid #e2e8f2;padding:8px 0 4px;margin-top:6px}
+.subq-edit:first-of-type{border-top:0}
+.subq-edit .res-row>*{width:auto!important}
+.subq-edit .f>span{font-size:12px}
+.subq-edit textarea{min-height:46px}
+.res-qhead{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.res-qhead b{color:#1a4fa0}
+@media(max-width:640px){.res-wrap{padding:12px!important}.res-qcard{padding:10px}}
+</style>

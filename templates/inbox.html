@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>💬 消息</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/theme.css"><script>window.__THEME__={"active":"{{ active_theme }}","egg":{{ 'true' if theme_egg else 'false' }},"owned":{{ owned_themes|tojson }},"motion":{{ 'true' if theme_motion else 'false' }},"coins":{{ coins|default(0) }},"weather":"{{ weather_override|default('') }}"};</script><style id="cw-nav-hidden">{{ nav_hidden_style|safe }}</style>
+<style>
+*{box-sizing:border-box}
+.ib-wrap{max-width:1180px;margin:16px auto;padding:0 12px}
+.ib-layout{display:flex;gap:14px;min-height:640px}
+.ib-side{width:340px;flex-shrink:0;display:flex;flex-direction:column}
+.ib-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.ib-card{background:var(--card-bg,#fff);border-radius:12px;border:1px solid #e2e8f2;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.ib-side .ib-card{display:flex;flex-direction:column;height:100%;overflow:hidden}
+.ib-head{padding:14px;border-bottom:1px solid #eef1f6}
+.ib-head h2{margin:0 0 10px;font-size:17px}
+.ib-search{display:flex;gap:6px}
+.ib-search input{flex:1;min-width:0;padding:8px 10px;border:1px solid #d6dde8;border-radius:8px;font-size:13px}
+.ib-search button{padding:8px 12px;border:none;background:#4f6ef7;color:#fff;border-radius:8px;cursor:pointer;font-size:13px}
+.ib-sresults{padding:6px 10px;max-height:200px;overflow:auto}
+.ib-srow{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-bottom:1px solid #f0f2f6;font-size:13px}
+.ib-srow a{color:#2f6fe0;text-decoration:none}
+.ib-list{flex:1;overflow:auto}
+.ib-item{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #f0f2f6;text-decoration:none;color:inherit;cursor:pointer}
+.ib-item:hover{background:#f6f9ff}
+.ib-item.on{background:#eaf1ff}
+.ib-av{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#6a8dff,#8a6dff);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.ib-meta{flex:1;min-width:0}
+.ib-name{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.ib-at{font-size:11px;color:#999;font-weight:400}
+.ib-last{font-size:12px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ib-badge{background:#e5484d;color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;margin-left:6px}
+.ib-chat-head{padding:13px 16px;border-bottom:1px solid #eef1f6;font-weight:700;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.ib-msgs{flex:1;overflow:auto;padding:16px;min-height:420px;max-height:58vh}
+.ib-row{display:flex;gap:8px;margin:12px 0}
+.ib-row.mine{flex-direction:row-reverse}
+.ib-bub{max-width:70%;padding:10px 14px;border-radius:14px;background:#fff;border:1px solid #e6e8eb;font-size:14px;line-height:1.6;word-break:break-word;white-space:pre-wrap}
+.ib-row.mine .ib-bub{background:#dbeafe;border-color:#bfdbfe}
+.ib-sys .ib-bub{background:#fffbea;border-color:#fde68a}
+.ib-tmeta{font-size:11px;color:#999;margin-top:3px}
+.ib-rlnk{font-size:11px;color:#c2410c;background:none;border:none;cursor:pointer;padding:0;margin-left:6px}
+.ib-compose{padding:12px;border-top:1px solid #eef1f6}
+.ib-compose textarea{width:100%;min-height:72px;padding:10px;border:1px solid #d6dde8;border-radius:8px;resize:vertical;font-size:14px}
+.ib-compose .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.ib-tip{font-size:11px;color:#999}
+.ib-btn{padding:8px 20px;border:none;background:#4f6ef7;color:#fff;border-radius:8px;cursor:pointer;font-size:14px}
+.ib-empty{padding:60px 20px;text-align:center;color:#999}
+@media(max-width:820px){.ib-layout{flex-direction:column}.ib-side{width:100%;height:auto}.ib-side .ib-card{max-height:300px}}
+</style>
+</head>
+<body>
+{% include '_navbar.html' %}
+<div class="ib-wrap">
+<div class="ib-layout">
+    <!-- 左侧：会话列表 -->
+    <div class="ib-side">
+        <div class="ib-card">
+            <div class="ib-head">
+                <h2>💬 消息 {% if is_guest %}<span style="font-size:12px;color:#999">（临时成员）</span>{% endif %}</h2>
+                {% if not is_guest %}
+                <div class="ib-search">
+                    <input id="ibQ" placeholder="搜昵称/学号，发起私信" onkeydown="if(event.key==='Enter')ibSearch()">
+                    <button onclick="ibSearch()">搜索</button>
+                </div>
+                <div class="ib-sresults" id="ibResults" style="display:none"></div>
+                {% endif %}
+            </div>
+            <div class="ib-list">
+                {% for s in sessions %}
+                <a class="ib-item {% if s.type == typ and s.id == sid %}on{% endif %}" href="/inbox?type={{ s.type }}&id={{ s.id }}">
+                    <span class="ib-av">{{ s.avatar }}</span>
+                    <span class="ib-meta">
+                        <span class="ib-name">{{ s.name }}{% if s.unread %}<span class="ib-badge">{{ s.unread }}</span>{% endif %}<span class="ib-at">{{ s.at }}</span></span>
+                        <span class="ib-last">{{ s.last }}</span>
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <!-- 右侧：聊天框 -->
+    <div class="ib-main">
+        <div class="ib-card" style="height:100%;display:flex;flex-direction:column;overflow:hidden">
+            <div class="ib-chat-head">
+                <span>{% if typ == 'sys' %}📢 系统通知{% elif typ == 'dm' %}💬 {{ peer.uname if peer else '私信' }}{% elif typ == 'chat' and sid == 0 %}🌐 公共区群聊{% elif typ == 'chat' %}👥 团队群聊{% endif %}</span>
+            </div>
+            <div class="ib-msgs" id="ibMsgs">
+                {% if typ == 'sys' %}
+                    {% for msg in msgs %}
+                    <div class="ib-row ib-sys">
+                        <div>
+                            <div class="ib-bub"><b>{{ msg.title }}</b><br>{{ msg.content }}</div>
+                            <div class="ib-tmeta">{{ msg.sender_name or '系统' }} ｜ {{ msg.created_at }}</div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="ib-empty">暂无系统通知</div>
+                    {% endfor %}
+                {% elif typ == 'dm' %}
+                    {% for msg in msgs %}
+                    <div class="ib-row {% if msg.sender_id == me_id %}mine{% endif %}">
+                        <div>
+                            <div class="ib-bub">{{ msg.content }}</div>
+                            <div class="ib-tmeta">{{ msg.sender_name }} ｜ {{ msg.created_at }}
+                                {% if msg.sender_id != me_id and not is_guest %}
+                                <form method="POST" action="/message/{{ msg.id }}/report" style="display:inline">
+                                    <input type="hidden" name="reason" value="违规私信内容">
+                                    <button type="submit" class="ib-rlnk">🚩举报</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="ib-empty">还没有消息，发送第一条开始聊天吧</div>
+                    {% endfor %}
+                {% elif typ == 'chat' %}
+                    {% for msg in msgs %}
+                    <div class="ib-row {% if msg.user_id == me_id %}mine{% endif %}">
+                        <div>
+                            <div class="ib-bub">{% if msg.revoked %}<i style="color:#999">{{ msg.content }}</i>{% else %}{{ msg.content }}{% endif %}</div>
+                            <div class="ib-tmeta">{{ msg.uname }} ｜ {{ msg.created_at }}
+                                {% if msg.user_id == me_id %}
+                                    {% if not msg.revoked and msg.created_ts and (now_ts - msg.created_ts) <= revoke_sec %}
+                                    <form method="POST" action="{% if sid == 0 %}/public_chat/{% else %}/team_chat/{% endif %}{{ msg.id }}/revoke" style="display:inline">
+                                        <button type="submit" class="ib-rlnk">撤回</button>
+                                    </form>
+                                    {% endif %}
+                                {% else %}
+                                <form method="POST" action="{% if sid == 0 %}/public_chat/{% else %}/team_chat/{% endif %}{{ msg.id }}/report" style="display:inline">
+                                    <input type="hidden" name="reason" value="违规群聊消息">
+                                    <button type="submit" class="ib-rlnk">🚩举报</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="ib-empty">还没有消息，发送第一条开始群聊吧</div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+            <!-- 输入框 -->
+            {% if typ == 'dm' and not is_guest %}
+            <form method="POST" action="/messages/{{ sid }}" class="ib-compose">
+                <textarea name="content" maxlength="{{ max_chars }}" placeholder="输入私信（最多 {{ max_chars }} 字）..." required></textarea>
+                <div class="row"><span class="ib-tip">私信保留 {{ dm_keep }} 天</span><button class="ib-btn" type="submit">发送</button></div>
+            </form>
+            {% elif typ == 'chat' and not is_guest %}
+            <form method="POST" action="{% if sid == 0 %}/chat/public/send{% else %}/team/{{ sid }}/chat/send{% endif %}" class="ib-compose">
+                <textarea name="content" maxlength="{{ chat_max }}" placeholder="输入消息（最多 {{ chat_max }} 字）..." required></textarea>
+                <div class="row"><span class="ib-tip">群聊保留 {{ chat_keep }} 天 ｜ 1分钟内可撤回</span><button class="ib-btn" type="submit">发送</button></div>
+            </form>
+            {% elif typ == 'chat' and is_guest %}
+            <div class="ib-compose" style="color:#999;font-size:13px">临时成员只能查看群聊，不能发送消息。</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+</div>
+{% with m = get_flashed_messages() %}{% if m %}<script>alert({{ m[0]|tojson }})</script>{% endif %}{% endwith %}
+<script>
+function ibSearch(){
+  var q=document.getElementById('ibQ').value.trim();
+  if(!q) return;
+  fetch('/api/inbox/users?q='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){
+    var box=document.getElementById('ibResults');
+    box.style.display='block';
+    box.textContent='';
+    if(!d.ok || !d.users.length){
+      var empty=document.createElement('div');
+      empty.className='ib-srow'; empty.textContent='未找到用户';
+      box.appendChild(empty); return;
+    }
+    d.users.forEach(function(u){
+      var uid=Number(u.id);
+      if(!isFinite(uid) || uid<=0 || Math.floor(uid)!==uid) return;
+      var row=document.createElement('div'), name=document.createElement('span'), link=document.createElement('a');
+      row.className='ib-srow';
+      name.textContent=String(u.name||'')+'（'+String(u.sid||'')+'）';
+      link.href='/messages/'+uid; link.textContent='发私信 →';
+      row.appendChild(name); row.appendChild(link); box.appendChild(row);
+    });
+  }).catch(function(){ alert('搜索失败'); });
+}
+/* CHAT_ASC_V1：消息按「旧 → 新」正序渲染（新消息在最下面），打开即贴底。
+   多帧 + load + 定时兜底三重保险；用户手动往上翻时不强行拉回。 */
+(function(){
+  var b=document.getElementById('ibMsgs');
+  if(!b) return;
+  var stick=true;
+  function toBottom(){ b.scrollTop=b.scrollHeight; }
+  b.addEventListener('scroll',function(){
+    stick=(b.scrollHeight-b.scrollTop-b.clientHeight)<80;
+  },{passive:true});
+  toBottom();
+  requestAnimationFrame(function(){ toBottom(); requestAnimationFrame(toBottom); });
+  window.addEventListener('load',function(){ if(stick) toBottom(); });
+  [60,240,600,1200].forEach(function(ms){
+    setTimeout(function(){ if(stick) toBottom(); },ms);
+  });
+})();
+</script>
+<script src="/static/theme.js"></script>
+</body>
+</html>
